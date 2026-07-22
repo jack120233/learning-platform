@@ -7,6 +7,7 @@ import ts from 'typescript'
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const uiRoot = path.resolve(scriptDir, '..')
 const uploadLimitsPath = path.join(uiRoot, 'src', 'utils', 'uploadLimits.ts')
+const courseFormPath = path.join(uiRoot, 'src', 'views', 'teacher', 'CourseFormPage.vue')
 
 async function loadUploadLimitsModule() {
   const source = await readFile(uploadLimitsPath, 'utf8')
@@ -71,6 +72,12 @@ const payloadWithoutMime = uploadLimits.buildChunkUploadInitPayload(
 )
 
 assert.ok(!('content_type' in payloadWithoutMime))
+
+const courseFormSource = await readFile(courseFormPath, 'utf8')
+assert.match(courseFormSource, /resolveUploadMode\(file\.size\)/, '课程资料应使用统一上传阈值')
+assert.match(courseFormSource, /handleMaterialChunkUpload/, '课程资料应支持分片上传')
+assert.match(courseFormSource, /最大 \{\{ TOTAL_UPLOAD_LIMIT_TEXT \}\}/, '课程资料应展示 5GB 上限')
+assert.doesNotMatch(courseFormSource, /50 \* 1024 \* 1024|文件最大 50MB|最大 50MB/, '课程资料不得保留 50MB 限制')
 
 console.log(JSON.stringify({
   success: true,

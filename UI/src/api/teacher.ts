@@ -137,6 +137,14 @@ export interface MaterialItem {
   file_size: number
 }
 
+/** 已上传文件绑定为课程配套资料的请求 */
+export interface MaterialUploadData {
+  name: string
+  file_url: string
+  file_size: number
+  file_type?: string
+}
+
 /** 下架请求 */
 export interface ArchiveCourseRequest {
   archive_reason?: string
@@ -601,13 +609,9 @@ export function deleteResource(courseId: number, sectionId: number, resourceId: 
 
 // ==================== 配套资料 ====================
 
-/** 上传配套资料 */
-export function uploadMaterial(courseId: number, file: File) {
-  const formData = new FormData()
-  formData.append('file', file)
-  return request.post<unknown, MaterialItem>(`/courses/${courseId}/materials`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  })
+/** 将已上传文件绑定为课程配套资料 */
+export function uploadMaterial(courseId: number, data: MaterialUploadData) {
+  return request.post<unknown, MaterialItem>(`/courses/${courseId}/materials`, data)
 }
 
 /** 删除配套资料 */

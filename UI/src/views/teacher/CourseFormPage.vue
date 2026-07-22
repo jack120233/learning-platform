@@ -16,6 +16,9 @@ import {
   uploadFile,
   uploadMaterial,
   deleteMaterial,
+  initChunkUpload,
+  uploadChunk,
+  completeChunkUpload,
   fetchTags,
   createTag,
   deleteTag,
@@ -23,9 +26,17 @@ import {
   type ChapterItem,
   type MaterialItem,
   type TagItem,
+  type UploadFileResponse,
 } from '@/api/teacher'
 import { fetchCategories, type CategoryItem } from '@/api/category'
 import { DEFAULT_COURSE_COVER, resolveCourseCoverUrl } from '@/utils/course'
+import {
+  DIRECT_UPLOAD_LIMIT_TEXT,
+  TOTAL_UPLOAD_LIMIT_TEXT,
+  buildChunkUploadInitPayload,
+  getUploadSizeExceededMessage,
+  resolveUploadMode,
+} from '@/utils/uploadLimits'
 import ChapterManager from './components/ChapterManager.vue'
 
 const route = useRoute()
@@ -42,6 +53,7 @@ const pageTitle = computed(() => isEdit.value ? '编辑课程' : '创建课程')
 const isLoading = ref(false)
 const isSaving = ref(false)
 const isUploading = ref(false)
+const isMaterialUploading = ref(false)
 
 // 裁切状态
 const cropVisible = ref(false)
@@ -377,17 +389,62 @@ async function handleMaterialUpload(options: { file: File }) {
     ElMessage.warning('仅支持 PDF、Word、PPT、Excel、Markdown、ZIP 等格式')
     return
   }
-  if (file.size > 50 * 1024 * 1024) {
-    ElMessage.warning('文件最大 50MB')
+
+  const uploadMode = resolveUploadMode(file.size)
+  if (uploadMode === 'blocked') {
+    ElMessage.warning(getUploadSizeExceededMessage())
     return
   }
+
+  isMaterialUploading.value = true
   try {
-    const result = await uploadMaterial(courseId.value, file)
+    const uploadResult = uploadMode === 'chunked'
+      ? await handleMaterialChunkUpload(file)
+      : await uploadFile(file)
+    const result = await uploadMaterial(courseId.value, {
+      name: file.name,
+      file_url: uploadResult.file_url,
+      file_size: uploadResult.file_size,
+      file_type: getFileExtension(file.name),
+    })
     materials.value.push(result)
     ElMessage.success('资料上传成功')
   } catch (error) {
     ElMessage.error('资料上传失败')
+  } finally {
+    isMaterialUploading.value = false
   }
+}
+
+function getFileExtension(fileName: string) {
+  const extension = fileName.split('.').pop()?.trim().toLowerCase()
+  return extension || undefined
+}
+
+async function handleMaterialChunkUpload(file: File): Promise<UploadFileResponse> {
+  const requestedChunkSize = 10 * 1024 * 1024
+  const initResult = await initChunkUpload(buildChunkUploadInitPayload(file, requestedChunkSize))
+  const { upload_id: uploadId, chunk_size: chunkSize, total_chunks: totalChunks } = initResult
+  let nextChunkIndex = 0
+
+  async function uploadNextChunk() {
+    while (nextChunkIndex < totalChunks) {
+      const chunkIndex = nextChunkIndex++
+      const start = chunkIndex * chunkSize
+      const end = Math.min(start + chunkSize, file.size)
+      await uploadChunk(uploadId, chunkIndex, file.slice(start, end))
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(3, totalChunks) }, () => uploadNextChunk()),
+  )
+
+  return completeChunkUpload({
+    upload_id: uploadId,
+    file_name: file.name,
+    total_chunks: totalChunks,
+  })
 }
 
 async function handleDeleteMaterial(material: MaterialItem) {
@@ -768,11 +825,14 @@ onMounted(async () => {
           class="material-upload"
           :show-file-list="false"
           :http-request="handleMaterialUpload"
+          :disabled="isMaterialUploading"
           accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.md,.txt,.zip"
         >
-          <el-button type="primary" plain :icon="Upload">上传资料</el-button>
+          <el-button type="primary" plain :icon="Upload" :loading="isMaterialUploading">上传资料</el-button>
         </el-upload>
-        <div class="material-tip">上传课程大纲或全局参考资料（支持 PDF、PPT、Word、Excel、Markdown、ZIP 等），单个文件最大 50MB，最多 10 个</div>
+        <div class="material-tip">
+          上传课程大纲或全局参考资料（支持 PDF、PPT、Word、Excel、Markdown、ZIP 等），{{ DIRECT_UPLOAD_LIMIT_TEXT }} 以内普通上传，超过 {{ DIRECT_UPLOAD_LIMIT_TEXT }} 走分片，最大 {{ TOTAL_UPLOAD_LIMIT_TEXT }}，最多 10 个
+        </div>
 
         <div v-if="materials.length > 0" class="material-list">
           <div v-for="material in materials" :key="material.material_id" class="material-item">
