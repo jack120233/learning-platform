@@ -1,0 +1,50 @@
+name: learning-platform
+services:
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE to a published version or digest}
+    platform: linux/amd64
+    user: "10001:10001"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "false"
+      DATABASE_URL: sqlite+aiosqlite:////runtime/data/windows-classroom.db
+      APP_RUNTIME_ROOT: /runtime
+      LOCAL_DATA_DIR: /runtime/data
+      LOCAL_DATABASE_PATH: /runtime/data/windows-classroom.db
+      LOCAL_DATABASE_FILENAME: windows-classroom.db
+      LOCAL_CACHE_DIR: /runtime/data/cache
+      SQLITE_JOURNAL_MODE: WAL
+      SQLITE_BUSY_TIMEOUT_MS: "30000"
+      UPLOAD_DIR: /runtime/uploads
+      LOG_DIR: /runtime/logs
+      LOG_LEVEL: INFO
+      CACHE_BACKEND: diskcache
+      FRONTEND_DIST_DIR: /app/frontend
+      FRONTEND_INDEX_PATH: /app/frontend/index.html
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set a persistent JWT_SECRET_KEY in .env}
+    volumes:
+      - type: bind
+        source: ${DATA_ROOT:-/srv/learning-platform}/data
+        target: /runtime/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DATA_ROOT:-/srv/learning-platform}/uploads
+        target: /runtime/uploads
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DATA_ROOT:-/srv/learning-platform}/logs
+        target: /runtime/logs
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

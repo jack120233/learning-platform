@@ -245,6 +245,22 @@ async def test_diskcache_adapter_delegates_operations():
 
 
 @pytest.mark.asyncio
+async def test_lan_sqlite_runtime_enables_wal_on_file_connections(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "sqlite_journal_mode", "WAL")
+    database_path = tmp_path / "windows-classroom.db"
+    runtime_engine = create_async_engine(f"sqlite+aiosqlite:///{database_path.as_posix()}")
+    install_sqlite_runtime_hooks(runtime_engine)
+    try:
+        async with runtime_engine.connect() as conn:
+            assert (await conn.execute(text("PRAGMA journal_mode"))).scalar() == "wal"
+            assert (await conn.execute(text("PRAGMA busy_timeout"))).scalar() == 30000
+            messages = await configure_sqlite_runtime(conn)
+            assert "已启用 SQLite WAL" in messages
+    finally:
+        await runtime_engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_sqlite_runtime_skips_pragmas_for_memory_database():
     engine = create_async_engine("sqlite+aiosqlite:///:memory:")
     try:

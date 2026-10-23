@@ -258,6 +258,9 @@ async def configure_sqlite_runtime(conn: AsyncConnection) -> list[str]:
     messages: list[str] = []
     await conn.execute(text(f"PRAGMA busy_timeout={settings.sqlite_busy_timeout_ms}"))
     messages.append(f"已设置 SQLite busy_timeout={settings.sqlite_busy_timeout_ms}ms")
+    if settings.sqlite_journal_mode == "WAL":
+        await conn.execute(text("PRAGMA journal_mode=WAL"))
+        messages.append("已启用 SQLite WAL")
 
     return messages
 
@@ -275,6 +278,8 @@ def install_sqlite_runtime_hooks(engine: AsyncEngine) -> None:
         cursor = dbapi_connection.cursor()
         try:
             cursor.execute(f"PRAGMA busy_timeout={settings.sqlite_busy_timeout_ms}")
+            if settings.sqlite_journal_mode == "WAL":
+                cursor.execute("PRAGMA journal_mode=WAL")
         finally:
             cursor.close()
 

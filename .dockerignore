@@ -1,0 +1,26 @@
+# Allowlist: real data, secrets and Windows outputs never enter the build context.
+**
+!Dockerfile
+!.dockerignore
+!docker/
+!docker/**
+!UI/
+!UI/**
+!project_code/
+!project_code/backend/
+!project_code/backend/app/
+!project_code/backend/app/**
+!project_code/backend/scripts/
+!project_code/backend/scripts/**
+**/node_modules
+**/dist
+**/.vite-cache
+**/.env
+**/.env.*
+**/__pycache__
+**/*.pyc
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.log
+docker/tests/

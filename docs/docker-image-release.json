@@ -1,0 +1,12 @@
+{
+  "status": "implementation-in-progress-not-published",
+  "image": "ghcr.io/jack120233/learning-platform",
+  "platform": "linux/amd64",
+  "source_branch": "codex/docker-linux-deploy",
+  "source_commit": null,
+  "tags": [],
+  "digest": null,
+  "workflow_run": null,
+  "runtime_tested": false,
+  "anonymous_pull_verified": false
+}

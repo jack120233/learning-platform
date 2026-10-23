@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     database_log_parameters: bool = False
     sqlite_timeout_seconds: float = 30.0
     sqlite_busy_timeout_ms: int = 30_000
+    sqlite_journal_mode: Literal["DELETE", "WAL"] = "DELETE"
 
     # 缓存配置
     cache_backend: Literal["auto", "memory", "diskcache"] = "auto"
