@@ -1,12 +1,22 @@
 {
-  "status": "implementation-in-progress-not-published",
+  "status": "published-pending-linux-runtime-tests",
   "image": "ghcr.io/jack120233/learning-platform",
   "platform": "linux/amd64",
   "source_branch": "codex/docker-linux-deploy",
-  "source_commit": null,
-  "tags": [],
-  "digest": null,
-  "workflow_run": null,
+  "source_commit": "ad6ffdb6f3a5d8ea4fc63a9ba42fc68a59e6622c",
+  "tags": [
+    "ghcr.io/jack120233/learning-platform:sha-ad6ffdb6f3a5d8ea4fc63a9ba42fc68a59e6622c"
+  ],
+  "digest": "sha256:5347b7adf10fa12460a5fd295e51ffd8be57a02b4403e158d9a612c871c8e3dc",
+  "workflow_run": "https://github.com/jack120233/learning-platform/actions/runs/39974669109",
+  "published_date": "2026-10-23",
+  "workflow_conclusion": "success",
+  "package_visibility": "public",
+  "package_page": "https://github.com/jack120233/learning-platform/pkgs/container/learning-platform",
+  "anonymous_manifest_and_config_read_verified": true,
+  "registry_verification_note": "Anonymous GHCR token, manifest and image-config reads succeeded; Linux/amd64, UID 10001:10001 and startup command inspected. No Docker pull or image execution performed on this Windows host.",
+  "source_tests": {"docker_startup": 8, "backend_runtime": 33, "windows_control_panel_local_only": 15},
+  "compose_config_checked_on_github": true,
   "runtime_tested": false,
   "anonymous_pull_verified": false
 }

@@ -5,7 +5,17 @@
 你接手的是学习平台 Docker 版的 Linux 运行测试，不是重新设计或重写项目。
 本交接文档及部署文件在 GitHub 分支 `codex/docker-linux-deploy`。准确版本以旁边的 [docker-image-release.json](docker-image-release.json) 为准。
 
-当前实现了完整运行镜像、Compose、离线 PDF 资源和 GitHub 发布工作流；Windows 本机只执行源码检查，**未运行最终镜像**。构建/发布成功不代表已通过 Linux 测试。
+**交付状态：镜像已发布，待 Linux 环境测试。**
+
+首次发布记录（2026-10-23）：
+- 源码提交：`ad6ffdb6f3a5d8ea4fc63a9ba42fc68a59e6622c`
+- 镜像标签：`ghcr.io/jack120233/learning-platform:sha-ad6ffdb6f3a5d8ea4fc63a9ba42fc68a59e6622c`
+- 固定镜像：`ghcr.io/jack120233/learning-platform@sha256:5347b7adf10fa12460a5fd295e51ffd8be57a02b4403e158d9a612c871c8e3dc`
+- [成功的 GitHub 构建](https://github.com/jack120233/learning-platform/actions/runs/39974669109)
+- [公开 GHCR 包](https://github.com/jack120233/learning-platform/pkgs/container/learning-platform)
+
+已实现完整运行镜像、Compose、离线 PDF 资源和发布工作流。GitHub 通过8项启动检查源码测试、33项后端测试、Compose语法检查、镜像构建和依赖检查；本机另外通过15项控制面板回归测试。
+未登录浏览器可见 Public 包，匿名 GHCR manifest/config 读取成功，确认目标为 Linux/amd64 和 UID/GID 10001:10001；**未执行 Docker pull 或运行最终镜像**。构建/发布成功不代表已通过 Linux 测试，离线和网页功能仍需你验证。
 若发布记录仍为 `implementation-in-progress-not-published`、缺少摘要或工作流未成功，请记录“发布阻塞”，不要臆造版本。
 
 约束：
@@ -55,7 +65,16 @@ sudo chown -R 10001:10001 /srv/learning-platform-test/data /srv/learning-platfor
 cp docker/.env.example .env
 ```
 
-编辑 `.env`：APP_IMAGE=准确镜像摘要、DATA_ROOT=/srv/learning-platform-test、APP_PORT=空闲测试端口（默认8000）、JWT_SECRET_KEY=用户提供或一次性生成的持久测试密钥。不要提交 `.env`。
+编辑 `.env`，首次发布可直接使用：
+
+```dotenv
+APP_IMAGE=ghcr.io/jack120233/learning-platform@sha256:5347b7adf10fa12460a5fd295e51ffd8be57a02b4403e158d9a612c871c8e3dc
+DATA_ROOT=/srv/learning-platform-test
+APP_PORT=8000
+JWT_SECRET_KEY=替换为用户提供或一次性生成的持久测试密钥
+```
+
+端口占用时改为空闲测试端口，密钥不可使用示例文字。不要提交 `.env`。
 
 ## 3. 启动、页面与数据库功能
 
