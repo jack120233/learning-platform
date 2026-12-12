@@ -3,11 +3,12 @@
 定义刷新令牌相关的数据库模型。
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, String, Boolean
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.time_utils import as_utc
 from app.models.base import BaseModel
 
 
@@ -67,7 +68,7 @@ class RefreshToken(BaseModel):
     @property
     def is_expired(self) -> bool:
         """检查令牌是否过期"""
-        return datetime.utcnow() > self.expires_at
+        return datetime.now(timezone.utc) > as_utc(self.expires_at)
 
     @property
     def is_valid(self) -> bool:

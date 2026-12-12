@@ -232,7 +232,7 @@ class PermissionService:
         """按需创建权限相关表。"""
 
         def _create(sync_session) -> None:
-            bind = sync_session.get_bind()
+            bind = sync_session.connection()
             Permission.__table__.create(bind, checkfirst=True)
             RolePermission.__table__.create(bind, checkfirst=True)
 

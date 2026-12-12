@@ -1,4 +1,4 @@
-"""SQLite 统一初始化脚本。
+"""数据库统一初始化脚本。
 
 默认执行标准首启 bootstrap，而不是仅建表。
 
@@ -24,7 +24,7 @@ from app.core.runtime import ensure_runtime_directories, ensure_sqlite_file_star
 async def init_database() -> None:
     """执行统一初始化。"""
     print("=" * 50)
-    print("SQLite 统一初始化脚本")
+    print("数据库统一初始化脚本")
     print("=" * 50)
 
     try:

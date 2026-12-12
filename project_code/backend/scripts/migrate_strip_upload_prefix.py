@@ -24,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from sqlalchemy import text
 
 from app.config import settings
-from app.core.dependencies import engine
 
 
 UPLOAD_PREFIX = settings.upload_url_prefix.rstrip("/") or "/uploads"
@@ -128,6 +127,8 @@ async def migrate_json_list(conn, table: str, pk: str, column: str) -> int:
 
 
 async def main() -> None:
+    from app.core.dependencies import engine
+
     print("=" * 50)
     print("数据库迁移：剥离 upload URL 绝对前缀")
     print(f"upload_url_prefix = {UPLOAD_PREFIX}")

@@ -279,7 +279,8 @@ class UserService:
         total_result = await db.execute(count_query)
         total = total_result.scalar() or 0
 
-        legacy_query = legacy_query.order_by(latest_progress_at.desc()).offset((page - 1) * page_size).limit(page_size)
+        legacy_query = legacy_query.order_by(latest_progress_at.desc().nulls_last())
+        legacy_query = legacy_query.offset((page - 1) * page_size).limit(page_size)
         legacy_result = await db.execute(legacy_query)
 
         records: list[dict] = []

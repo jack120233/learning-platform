@@ -15,40 +15,28 @@ class EntrypointTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        for name in ('data', 'uploads', 'logs'):
+        for name in ('uploads', 'logs'):
             (self.root / name).mkdir()
-        self.database = self.root / 'data/windows-classroom.db'
-        self.database.write_bytes(b'existing database placeholder; never opened by the guard')
-        self.manifest = self.root / 'data/.sqlite-bootstrap.json'
-        self.manifest.write_text('{}', encoding='utf8')
         (self.root / 'index.html').write_text('frontend', encoding='utf8')
         self.env = {
-            'LOCAL_DATA_DIR': str(self.root / 'data'),
-            'LOCAL_DATABASE_PATH': str(self.database),
+            'DATABASE_URL': 'postgresql+psycopg://learning@db:5432/learning_platform',
             'UPLOAD_DIR': str(self.root / 'uploads'),
             'LOG_DIR': str(self.root / 'logs'),
             'FRONTEND_INDEX_PATH': str(self.root / 'index.html'),
             'JWT_SECRET_KEY': 'test-only-persistent-key',
         }
 
-    def test_valid_layout_does_not_modify_imported_files(self):
-        before = self.database.read_bytes()
+    def test_postgres_needs_no_local_database_files(self):
         entrypoint.validate_runtime(self.env)
-        self.assertEqual(self.database.read_bytes(), before)
-        self.assertEqual(self.manifest.read_text(), '{}')
+        self.assertFalse((self.root / 'data').exists())
         self.assertEqual(list((self.root / 'uploads').iterdir()), [])
 
-    def test_missing_database_is_not_created(self):
-        self.database.unlink()
-        with self.assertRaisesRegex(RuntimeError, 'automatic seeding is disabled'):
-            entrypoint.validate_runtime(self.env)
-        self.assertFalse(self.database.exists())
-
-    def test_missing_manifest_is_not_created(self):
-        self.manifest.unlink()
-        with self.assertRaisesRegex(RuntimeError, 'automatic seeding is disabled'):
-            entrypoint.validate_runtime(self.env)
-        self.assertFalse(self.manifest.exists())
+    def test_rejects_missing_or_sqlite_database(self):
+        for url in ('', 'sqlite+aiosqlite:///local.db'):
+            with self.subTest(url=url):
+                self.env['DATABASE_URL'] = url
+                with self.assertRaisesRegex(RuntimeError, 'DATABASE_URL'):
+                    entrypoint.validate_runtime(self.env)
 
     def test_missing_mount_is_not_created(self):
         missing = self.root / 'missing-uploads'

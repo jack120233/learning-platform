@@ -26,6 +26,7 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
+from app.core.time_utils import as_utc
 from app.models.captcha import CaptchaRecord
 from app.models.email_code import EmailCode
 from app.models.refresh_token import RefreshToken
@@ -129,7 +130,7 @@ class AuthService:
 
         # 检查账户是否被锁定
         if user.is_locked:
-            remaining = (user.locked_until - datetime.utcnow()).seconds // 60
+            remaining = (as_utc(user.locked_until) - datetime.now(timezone.utc)).seconds // 60
             raise AccountLockedException(f"账户已被锁定，请{remaining}分钟后再试")
 
         # 验证密码

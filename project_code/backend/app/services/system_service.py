@@ -342,7 +342,7 @@ class AnnouncementService:
         # 排序：置顶在前，然后按发布时间倒序
         query = query.order_by(
             Announcement.is_top.desc(),
-            Announcement.publish_at.desc(),
+            Announcement.publish_at.desc().nulls_last(),
         )
         query = query.offset((page - 1) * page_size).limit(page_size)
 

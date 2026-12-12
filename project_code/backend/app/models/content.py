@@ -5,7 +5,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import String, Text, DateTime, Integer, Float, Boolean
+from sqlalchemy import BigInteger, String, Text, DateTime, Integer, Float, Boolean
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import BaseModel
@@ -196,7 +196,7 @@ class Resource(BaseModel):
         comment="文件URL",
     )
     file_size: Mapped[int] = mapped_column(
-        Integer,
+        BigInteger,
         default=0,
         nullable=False,
         comment="文件大小（字节）",

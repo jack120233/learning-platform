@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -96,6 +96,10 @@ class Settings(BaseSettings):
     cache_size_limit_bytes: int = 256 * 1024 * 1024
     cache_max_item_size_bytes: int = 1024 * 1024
     cache_key_prefix: str = "learning-platform"
+
+    # PostgreSQL 首次初始化
+    initial_admin_email: str = ""
+    initial_admin_password: SecretStr = SecretStr("")
 
     # JWT 配置
     jwt_secret_key: str = Field(

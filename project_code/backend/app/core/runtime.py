@@ -13,9 +13,9 @@ from pathlib import Path
 import shutil
 from typing import Any, Literal
 
-from sqlalchemy import event, select, text
+from sqlalchemy import event, inspect, select, text
 from sqlalchemy.engine import URL
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.config import settings
@@ -294,8 +294,46 @@ async def create_database_schema(conn: AsyncConnection) -> list[str]:
     return ["已创建数据库表结构"]
 
 
+async def initialize_postgresql(conn: AsyncConnection) -> list[str]:
+    """在同一事务内初始化空库，保留已导入或已使用的账号和权限。"""
+    from app.core.security import hash_password
+    from app.schemas.validators import validate_email_address
+    from app.services.permission_service import permission_service
+    from scripts.seed_data import seed_base_data
+
+    if await conn.run_sync(lambda sync: inspect(sync).has_table("users")):
+        return ["已检测到 PostgreSQL 业务库，跳过首次初始化"]
+
+    password = settings.initial_admin_password.get_secret_value()
+    if not settings.initial_admin_email or not 12 <= len(password) <= 50:
+        raise RuntimeError("首次安装需设置 INITIAL_ADMIN_EMAIL 和 12 至 50 位 INITIAL_ADMIN_PASSWORD")
+    email = validate_email_address(settings.initial_admin_email).lower()
+
+    messages = await create_database_schema(conn)
+    async with AsyncSession(bind=conn) as session:
+        await permission_service.ensure_schema_and_seed(session)
+        await seed_base_data(session)
+        session.add(
+            User(
+                username="admin1",
+                original_username="admin1",
+                nickname="管理员",
+                email=email,
+                password_hash=hash_password(password),
+                role="admin",
+            )
+        )
+        await session.commit()
+    await conn.execute(text("SELECT setval(pg_get_serial_sequence('permissions', 'id'), max(id)) FROM permissions"))
+    messages.append("已初始化 PostgreSQL 权限、基础分类、标签和管理员")
+    return messages
+
+
 async def initialize_database_schema(conn: AsyncConnection) -> list[str]:
     """创建数据库表并执行历史兼容修复。"""
+    if conn.dialect.name == "postgresql":
+        return await initialize_postgresql(conn)
+
     from app.core.db_schema import ensure_database_compatibility
 
     messages = await create_database_schema(conn)
@@ -607,6 +645,8 @@ async def ensure_sqlite_file_startup(
 
 def reset_local_state() -> list[str]:
     """清空本地 SQLite、bootstrap 清单、上传、缓存和日志。"""
+    if not settings.is_sqlite_file_database:
+        raise RuntimeError("仅文件型 SQLite 支持清空本地状态")
     messages: list[str] = []
 
     database_path = settings.resolved_sqlite_database_path

@@ -5,7 +5,14 @@
 !docker/
 !docker/**
 !UI/
-!UI/**
+!UI/index.html
+!UI/package*.json
+!UI/tsconfig*.json
+!UI/vite.config.ts
+!UI/src/
+!UI/src/**
+!UI/public/
+!UI/public/**
 !project_code/
 !project_code/backend/
 !project_code/backend/app/

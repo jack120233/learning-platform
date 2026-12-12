@@ -4,14 +4,16 @@
 """
 
 from fastapi import APIRouter
+from sqlalchemy import text
 
+from app.core.dependencies import DBSession
 from app.schemas.common import ApiResponse
 
 router = APIRouter()
 
 
 @router.get("/health", summary="健康检查")
-async def health_check() -> ApiResponse:
+async def health_check(db: DBSession) -> ApiResponse:
     """健康检查接口
 
     用于检查服务是否正常运行。
@@ -19,6 +21,7 @@ async def health_check() -> ApiResponse:
     Returns:
         成功响应
     """
+    await db.execute(text("SELECT 1"))
     return ApiResponse.success(message="服务运行正常")
 
 

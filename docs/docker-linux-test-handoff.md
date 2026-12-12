@@ -1,3 +1,5 @@
+> 此文档仅记录旧版 SQLite 镜像的测试交接。当前 PostgreSQL 版请使用 [Linux 部署与迁移说明](docker-linux-deployment.md)。
+
 # 给后续 AI：Linux Docker 运行测试交接
 
 ## 任务、状态与禁止事项

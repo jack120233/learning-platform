@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ForbiddenException, NotFoundException, ValidationException
 from app.core.resource_types import normalize_resource_type
+from app.core.time_utils import as_utc
 from app.models.content import Resource, Section
 from app.models.learning import LearningRecordEntry, LearningSession, ResourceProgress
 from app.models.learning_progress import LearningProgress
@@ -258,16 +259,14 @@ class LearningService:
         raise ForbiddenException("无权学习该资源")
 
     def _normalize_session_duration(self, data: LearningSessionRequest, resource: Resource, resource_type: str) -> int:
-        started_at = data.started_at.replace(tzinfo=None) if data.started_at.tzinfo else data.started_at
-        ended_at = data.ended_at.replace(tzinfo=None) if data.ended_at.tzinfo else data.ended_at
-        if ended_at < started_at:
+        if data.ended_at < data.started_at:
             raise ValidationException("结束时间不能早于开始时间")
         if data.effective_duration_seconds < 0:
             raise ValidationException("有效学习时长不能为负数")
         if resource_type not in self.ANALYTICS_RESOURCE_TYPES:
             raise ValidationException("暂不支持该资源类型的学习会话统计")
 
-        wall_clock_seconds = int((ended_at - started_at).total_seconds())
+        wall_clock_seconds = int((data.ended_at - data.started_at).total_seconds())
         caps = [data.effective_duration_seconds, wall_clock_seconds]
         type_cap = self.RESOURCE_TYPE_CAPS.get(resource_type)
         if type_cap is not None:
@@ -310,18 +309,16 @@ class LearningService:
             previous_reason = session.end_reason
             previous_completed = session.is_completed_at_end
             previous_duration = session.effective_duration_seconds
-            previous_ended_at = session.ended_at
-            data_ended_at = data.ended_at.replace(tzinfo=None) if data.ended_at.tzinfo else data.ended_at
-            session_ended_at = session.ended_at.replace(tzinfo=None) if session.ended_at.tzinfo else session.ended_at
-            previous_ended_at_compare = previous_ended_at.replace(tzinfo=None) if previous_ended_at.tzinfo else previous_ended_at
-            session.ended_at = data.ended_at if data_ended_at > session_ended_at else session.ended_at
+            ended_later = data.ended_at > as_utc(session.ended_at)
+            if ended_later:
+                session.ended_at = data.ended_at
             session.effective_duration_seconds = max(session.effective_duration_seconds, accepted_duration)
             if data.end_position_seconds is not None:
                 session.end_position_seconds = max(session.end_position_seconds or 0, data.end_position_seconds)
             if data.progress_percent_at_end is not None:
                 session.progress_percent_at_end = max(session.progress_percent_at_end or 0.0, data.progress_percent_at_end)
             session.is_completed_at_end = session.is_completed_at_end or data.is_completed_at_end
-            if data.is_completed_at_end or accepted_duration > previous_duration or data_ended_at > previous_ended_at_compare:
+            if data.is_completed_at_end or accepted_duration > previous_duration or ended_later:
                 session.end_reason = data.end_reason
             if previous_completed and not data.is_completed_at_end:
                 session.end_reason = previous_reason

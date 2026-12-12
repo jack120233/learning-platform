@@ -37,7 +37,6 @@ const formRules = computed<FormRules>(() => ({
   loginId: emailOrPhoneRules,
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 8, max: 20, message: '密码长度为 8-20 位', trigger: 'blur' },
   ],
 }))
 

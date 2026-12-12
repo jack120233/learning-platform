@@ -3,12 +3,13 @@
 定义用户相关的数据库模型。
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal
 
 from sqlalchemy import DateTime, Enum, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.time_utils import as_utc
 from app.models.base import BaseModel
 
 
@@ -53,7 +54,7 @@ class User(BaseModel):
         comment="剩余用户名修改次数",
     )
     email: Mapped[str] = mapped_column(
-        String(100),
+        String(254),
         unique=True,
         index=True,
         nullable=False,
@@ -141,7 +142,7 @@ class User(BaseModel):
         """检查账户是否被锁定"""
         if self.locked_until is None:
             return False
-        return datetime.utcnow() < self.locked_until
+        return datetime.now(timezone.utc) < as_utc(self.locked_until)
 
     @property
     def is_active(self) -> bool:

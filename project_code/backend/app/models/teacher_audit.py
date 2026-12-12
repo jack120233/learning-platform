@@ -55,7 +55,7 @@ class TeacherAudit(BaseModel):
         comment="联系电话",
     )
     email: Mapped[str] = mapped_column(
-        String(100),
+        String(254),
         nullable=False,
         comment="联系邮箱",
     )

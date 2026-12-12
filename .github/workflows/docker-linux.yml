@@ -3,7 +3,7 @@ name: Linux Docker Image
 on:
   workflow_dispatch:
   push:
-    branches: [codex/docker-linux-deploy]
+    branches: [codex/linux-postgresql]
     tags: ['docker-v*']
     paths:
       - 'Dockerfile'
@@ -33,6 +33,16 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_PASSWORD: ci-test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 12
     permissions:
       contents: read
       packages: write
@@ -41,18 +51,19 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: '3.12'
-      - name: Source-only tests (no image execution)
+      - name: Backend and startup tests
+        env:
+          TEST_POSTGRESQL_URL: postgresql+psycopg://postgres:ci-test@localhost:5432/postgres
         run: |
           python -m pip install -r docker/requirements.lock pytest==9.1.1 pytest-asyncio==1.4.0
           python -m pip check
           python -m unittest discover -s docker/tests -v
           cd project_code/backend
-          python -m pytest tests/test_runtime_config.py tests/test_windows_runtime_entry.py -q
+          python -m pytest tests -q
       - name: Validate Compose syntax
-        env:
-          APP_IMAGE: ghcr.io/jack120233/learning-platform:validation-only
-          JWT_SECRET_KEY: ci-placeholder-not-used-to-run-an-app
-        run: docker compose config --quiet
+        run: |
+          sh docker/init-env.sh admin@example.org
+          docker compose config --quiet
       - name: Resolve immutable image tags
         id: names
         shell: bash
@@ -70,6 +81,9 @@ jobs:
             fi
             echo 'EOF'
           } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
       - uses: docker/setup-buildx-action@v4.4.1
       - name: Login to GHCR
         if: github.event_name != 'pull_request'
@@ -84,7 +98,7 @@ jobs:
         with:
           context: .
           file: Dockerfile
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.names.outputs.tags }}
           labels: |

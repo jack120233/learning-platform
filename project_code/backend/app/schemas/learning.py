@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.time_utils import as_utc
+
 
 # ==================== 学习进度模型 ====================
 
@@ -115,6 +117,11 @@ class LearningSessionRequest(BaseModel):
         "manual_stop",
         "error",
     ] = Field(..., description="会话结束原因")
+
+    @field_validator("started_at", "ended_at")
+    @classmethod
+    def normalize_time(cls, value: datetime) -> datetime:
+        return as_utc(value)
 
     @field_validator("session_id")
     @classmethod

@@ -117,7 +117,7 @@ class CourseService:
         total_result = await db.execute(count_query)
         total = total_result.scalar() or 0
 
-        query = query.order_by(Course.published_at.desc(), Course.id.desc())
+        query = query.order_by(Course.published_at.desc().nulls_last(), Course.id.desc())
         query = query.offset((page - 1) * page_size).limit(page_size)
 
         result = await db.execute(query)
@@ -159,7 +159,7 @@ class CourseService:
         total_result = await db.execute(count_query)
         total = total_result.scalar() or 0
 
-        query = query.order_by(Course.published_at.desc(), Course.created_at.desc(), Course.id.desc())
+        query = query.order_by(Course.published_at.desc().nulls_last(), Course.created_at.desc(), Course.id.desc())
         query = query.offset((page - 1) * page_size).limit(page_size)
         result = await db.execute(query)
         return list(result.scalars().all()), total
@@ -449,7 +449,9 @@ class CourseService:
         total = total_result.scalar() or 0
 
         sort_column = getattr(Course, sort_by, Course.published_at)
-        query = query.order_by(sort_column.asc() if sort_order == "asc" else sort_column.desc())
+        query = query.order_by(
+            sort_column.asc().nulls_first() if sort_order == "asc" else sort_column.desc().nulls_last()
+        )
         query = query.offset((page - 1) * page_size).limit(page_size)
 
         result = await db.execute(query)

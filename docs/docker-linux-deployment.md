@@ -1,104 +1,95 @@
-# Linux Docker 部署、数据迁移与备份
+# Linux 部署、迁移与恢复
 
-本版本从当前单机/局域网代码演进，保留 Windows 版本。一个 Linux amd64 应用容器提供网页、API 与课程资源，不需要独立前端服务、Nginx、MySQL 或 Redis。
+从本分支源码或解压后的部署包根目录操作。需要 Docker Engine、支持 `--wait` 的 Compose v2、OpenSSL 和 tar。首次构建需联网拉取基础镜像及 npm、Python 依赖。默认按服务器架构构建，支持 Linux ARM64 和 amd64。旧版 `docker-image-release.json` 中的 SQLite 镜像不能用于本版。
 
-## 交付边界
+应用以 UID 10001 运行，使用一个 Uvicorn 进程和内存缓存。前端、API、PDF 预览资源和上传文件同源。PostgreSQL 17 只在 Compose 网络内提供服务，应用使用普通数据库角色 `learning`。项目名默认为 `learning-platform-pg`，命名卷 `pgdata`、`uploads` 分别保存数据库和课件。日志用 `docker compose logs` 查看。
 
-- GitHub 构建阶段下载并安装全部运行依赖，包括 Python、Linux 运行库、Python 包、前端及 PDF 预览字符映射/字体。
-- 镜像启动时不运行 pip/npm/apt，也不下载应用组件。服务器只需 Docker Engine 和 Compose 插件。
-- 应用镜像不含真实数据库、课程、账号数据或密钥。数据由服务器本地数据盘挂载，不能使用 NFS/SMB 保存 SQLite WAL 数据库。
-- 不操作防火墙，不做课程扫描、修复、迁移副本完整性/数量/大小/哈希校验或并发压测。
-- 镜像构建/发布不等于运行验证。以 [发布记录](docker-image-release.json) 和 [AI 测试交接](docker-linux-test-handoff.md) 为准。
+## 选择一种初始化方式
 
-## 版本与首次配置
+### A. 全新安装
 
-从 GitHub 检出 `codex/docker-linux-deploy`；正式测试必须使用发布记录对应的源码提交及镜像摘要。镜像为 `ghcr.io/jack120233/learning-platform`，不是 Windows 安装包。
+将示例邮箱换成管理员邮箱。脚本在当前目录创建权限为 600 的 `.env`，各项密码和 JWT 密钥独立随机生成。文件已存在时脚本会退出。也可以按 [配置模板](../docker/.env.example) 手工填写。
 
 ```bash
-git clone --branch codex/docker-linux-deploy https://github.com/jack120233/learning-platform.git
-cd learning-platform
-cp docker/.env.example .env
+sh docker/init-env.sh admin@example.org
+docker compose up -d --build --wait
+docker compose ps
+curl -fsS http://127.0.0.1:8000/api/v1/health
 ```
 
-编辑 `.env`：将 `APP_IMAGE` 替换为发布记录中的 `image@digest`，将 `DATA_ROOT` 改为真实数据盘目录；填写持久化的 `JWT_SECRET_KEY`。可用 `openssl rand -hex 32` 生成一次密钥，后续重启/升级保持不变。不提交实际 `.env`。
+空库首启会在一个事务里建表，写入默认权限、6 个分类、11 个标签和一位管理员。使用 `.env` 中的 `INITIAL_ADMIN_EMAIL` 与 `INITIAL_ADMIN_PASSWORD` 登录。手工设置的初始密码需为 12 至 50 位。首次登录后修改密码并从 `.env` 中删除这两行，执行 `docker compose up -d --wait` 更新容器。已有库重启不会改密码或重置角色权限。教师可自行注册，由管理员审核。
 
-数据盘布局：
+### B. 迁移 Windows 单机版
 
-```text
-/srv/learning-platform/
-  data/windows-classroom.db
-  data/.sqlite-bootstrap.json
-  uploads/                    原有完整资源目录，不重命名
-  logs/
-```
+在首次启动应用前操作。请停止源平台并保留原安装目录。选取正在使用的数据库和对应的整个 `uploads`，不要混用不同安装目录的文件。
 
-## 从现有 Windows 版本导出
-
-先停止源平台，防止导出数据库后课程和记录仍被修改。源库可以是开发目录的 `windows-local.db`，也可以是已使用便携版中的 `windows-classroom.db`；必须选择实际承载业务数据的那一份，不能混用两份数据库。
-
-在源仓库根目录，使用现有 Python 环境执行（示例为 PowerShell，目的目录必须尚不存在）：
+在 Windows 上用 Python 3 导出一致的 SQLite 备份。下例的源路径按实际位置修改，目标目录须尚不存在。
 
 ```powershell
-& '.\project_code\.venv\Scripts\python.exe' docker/export-database.py '实际使用的数据库完整路径' '.tmp\docker-export\data'
+python docker/export-database.py 'D:\LearningPlatform\data\windows-local.db' 'D:\transfer\data'
 ```
 
-此工具只做 SQLite backup 并复制旁边的 `.sqlite-bootstrap.json`，不运行完整性检查、不重新初始化、不覆盖已有导出目录。
-把导出的 `data` 和同一源平台的完整 `uploads` 复制到 Linux 数据盘。不要只复制视频，不要改变层级或文件名。通过已有文件传输方式完成即可，不额外生成校验清单。
-
-## 目录权限与启动
-
-确认 `DATA_ROOT` 对应的是准备好的应用专用目录，不是整块数据盘根目录。数据库已导入后，以 `/srv/learning-platform` 为例：
+导出文件沿用旧工具的名称 `data/windows-classroom.db`。将它和原 `uploads` 目录复制到 Linux 的私有目录，例如 `$HOME/transfer`。已有停机备份也可直接使用，按实际文件名调整输入路径。PostgreSQL 导入不依赖 SQLite 初始化清单。
 
 ```bash
-sudo mkdir -p /srv/learning-platform/logs
-# 明确只对这个应用的数据副本授权；不要把路径替换为 / 或整个共享数据盘。
-sudo chown -R 10001:10001 /srv/learning-platform/data /srv/learning-platform/uploads /srv/learning-platform/logs
-docker compose config --quiet
-docker compose pull app
-docker compose up -d --pull never
-docker compose ps
-docker compose logs --tail=100 app
+set -e -o pipefail
+sh docker/init-env.sh
+docker compose build app
+docker compose up -d --wait db
+docker compose run --rm --no-deps -T app sh -c \
+  'cat > /tmp/windows.db && python scripts/import_sqlite.py /tmp/windows.db' \
+  < "$HOME/transfer/data/windows-classroom.db"
+tar -C "$HOME/transfer/uploads" -cf - . | \
+  docker compose run --rm --no-deps -T app tar -C /runtime/uploads -xf -
+docker compose up -d --wait
 ```
 
-Compose 不会静默创建缺失的宿主机挂载目录。启动检查要求已有数据库、清单和可写目录；缺失就退出，不创建演示库。不要运行 reset/seed/init 脚本来绕过错误，先纠正挂载。
+导入仅接受空目标库。脚本按单机版表结构读取账号、密码哈希、权限、课程、资源、学习进度和统计等数据，兼容没有 `resources.file_name` 的版本。它保留主键并接续自增序列，按 UTC 处理无时区时间，将历史绝对地址中的 `/uploads/` 路径转为本站路径。刷新令牌和验证码不迁移，用户需重新登录。导入失败时 PostgreSQL 事务回滚，源文件保持不变。若库已导入成功但上传目录复制失败，只需补齐文件再启动应用。迁移后请更换仍在使用的演示账号密码。
 
-浏览器访问 `http://服务器IP:8000/login`，端口可通过 `APP_PORT` 修改。服务器不需要图形界面，也不需要保持登录会话。
-`restart: unless-stopped` 负责进程退出或 Docker 重启后的恢复；健康检查失败只标记 unhealthy，不意味着 Docker 会自动重启容器。
+## 访问与验收
 
-## 离线导入
-
-在有镜像的联网机器上设置明确的 SHA 标签，拉取并导出；镜像名及标签取发布记录，不使用 latest：
+默认使用 `127.0.0.1:8000`。远程测试时在自己的电脑执行以下命令，再打开 [登录页](http://127.0.0.1:18000/login)。
 
 ```bash
-IMAGE_TAG=ghcr.io/jack120233/learning-platform:sha-替换为发布源码完整提交
-docker pull --platform linux/amd64 "$IMAGE_TAG"
-docker save -o learning-platform-amd64.tar "$IMAGE_TAG"
+ssh -N -L 18000:127.0.0.1:8000 用户@服务器
 ```
 
-将 tar 文件、对应源码/Compose 和业务数据拷到目标服务器：
+局域网部署可在 `.env` 中将 `APP_BIND` 改为服务器的内网 IP，用 `APP_PORT` 修改端口，然后运行 `docker compose up -d --wait`。对外提供服务建议保留回环监听，用 HTTPS 反向代理转发整个站点，并允许所需的上传大小和超时时间。
+
+检查 `docker compose ps` 两个服务均为 healthy，健康接口会实际查询数据库。用管理员检查用户及权限，用老师上传并发布课程，用学生打开课件并保存进度。执行 `docker compose up -d --force-recreate --wait` 后再次确认进度和文件。排查启动失败可运行 `docker compose logs --tail=100 app db`。
+
+## 备份、恢复与更新
+
+升级前暂停应用写入，保留数据库、上传文件和密钥。以下备份命令在 Bash 中执行。
 
 ```bash
-docker load -i learning-platform-amd64.tar
-# .env 的 APP_IMAGE 设置为刚导入的精确 SHA 标签；save/load 后不依赖仓库摘要映射。
-docker compose config --quiet
-docker compose up -d --pull never
+set -e
+umask 077
+backup="$HOME/learning-backup-$(date +%Y%m%d-%H%M%S)"
+mkdir "$backup"
+docker compose stop app
+docker compose exec -T db pg_dump -U learning -d learning_platform -Fc > "$backup/platform.dump"
+docker compose run --rm -T --no-deps app tar -C /runtime/uploads -cf - . > "$backup/uploads.tar"
+cp .env "$backup/"
+docker compose start app
 ```
 
-运行无需下载基础镜像、Python 包、Node 包或应用组件。Docker 与 Compose 本身须提前准备好。
+恢复到同版本的全新部署目录和空卷。将 `backup` 指向实际备份目录，在新目录里执行 `cp "$backup/.env" .env`。若同机已有实例，请先在新目录的 `.env` 中设置不同的 `COMPOSE_PROJECT_NAME`、`APP_PORT` 和 `APP_IMAGE`，避免操作原实例。
 
-## 备份、更新与回退
+```bash
+set -e
+docker compose build app
+docker compose up -d --wait db
+docker compose exec -T db pg_restore -U learning -d learning_platform \
+  --no-owner --no-privileges --exit-on-error < "$backup/platform.dump"
+docker compose run --rm -T --no-deps app tar -C /runtime/uploads -xf - < "$backup/uploads.tar"
+docker compose up -d --wait
+```
 
-备份时先 `docker compose stop app`，再复制完整 `data`（包括可能存在的 WAL/SHM）、`uploads` 和 `.env` 到独立备份位置。不要在运行中只复制主数据库文件。完成后 `docker compose start app`。
+更新源码后用 `docker compose up -d --build --wait` 重建应用。保持项目名、卷、数据库凭据和 JWT 密钥不变。变更数据库密码需同步修改 PostgreSQL 角色，单独编辑 `.env` 不会修改已有数据库。后续如有表结构变化，请按对应版本说明升级。普通 `docker compose down` 保留卷，`down -v` 会删除数据。
 
-更新前备份，记录旧 `APP_IMAGE`，修改为新版本/摘要后运行 `docker compose pull app` 和 `docker compose up -d --pull never`。数据盘不变。
-无数据库结构变更时可以把 `APP_IMAGE` 改回旧版本再重建容器；如果版本涉及结构变化，必须先明确恢复方案，不把换旧镜像当作数据库回退。
+## 离线部署
 
-停止使用 `docker compose stop app` 或 `docker compose down`，禁止为排错删除数据、运行清理脚本或执行 `down -v`。程序不自动升级、重置或修复现有数据库。
+在相同 CPU 架构的联网机器上准备本版源码、`.env` 和镜像。执行 `docker compose build app`、`docker compose pull db`，然后运行 `docker save -o learning-platform.tar learning-platform:postgres-local postgres:17-bookworm`。如果设置过 `APP_IMAGE`，将命令中的应用镜像名换成该值。
 
-## GitHub 发布
-
-- 分支推送发布 `sha-完整提交`；PR 只检查和构建；`docker-vMAJOR.MINOR.PATCH` 标签额外发布版本及 latest；也可手动构建。
-- 工作流 `Linux Docker Image` 在 Ubuntu runner 构建，执行源码测试和 Compose 解析，不启动最终镜像。
-- `docker-image-release` artifact 包含镜像摘要、源码提交和运行链接，应回填仓库发布记录再交接测试。
-- GHCR 首次创建包可能默认私有，需在包设置中设为 Public，并确认匿名读取；不公开真实数据。
-- 只变更文档不会重新触发镜像构建；交接文档可以晚于镜像源码提交，以发布记录为准。
+将镜像 tar、`compose.yaml`、`docker/init-postgres.sql` 和 `docker/init-env.sh` 复制到目标机，保留目录结构。运行 `docker load -i learning-platform.tar`，按上文选择初始化方式，跳过构建步骤，启动时使用 `docker compose up -d --no-build --pull never --wait`。

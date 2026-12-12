@@ -1,50 +1,45 @@
-name: learning-platform
+name: learning-platform-pg
 services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: learning_platform
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/init-postgres.sql:/docker-entrypoint-initdb.d/01-app.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "learning", "-d", "learning_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
   app:
-    image: ${APP_IMAGE:?Set APP_IMAGE to a published version or digest}
-    platform: linux/amd64
-    user: "10001:10001"
+    image: ${APP_IMAGE:-learning-platform:postgres-local}
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
     init: true
     restart: unless-stopped
     stop_grace_period: 30s
     ports:
-      - "${APP_PORT:-8000}:8000"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000"
     environment:
-      ENVIRONMENT: production
-      DEBUG: "false"
-      DATABASE_URL: sqlite+aiosqlite:////runtime/data/windows-classroom.db
-      APP_RUNTIME_ROOT: /runtime
-      LOCAL_DATA_DIR: /runtime/data
-      LOCAL_DATABASE_PATH: /runtime/data/windows-classroom.db
-      LOCAL_DATABASE_FILENAME: windows-classroom.db
-      LOCAL_CACHE_DIR: /runtime/data/cache
-      SQLITE_JOURNAL_MODE: WAL
-      SQLITE_BUSY_TIMEOUT_MS: "30000"
-      UPLOAD_DIR: /runtime/uploads
-      LOG_DIR: /runtime/logs
-      LOG_LEVEL: INFO
-      CACHE_BACKEND: diskcache
-      FRONTEND_DIST_DIR: /app/frontend
-      FRONTEND_INDEX_PATH: /app/frontend/index.html
+      DATABASE_URL: postgresql+psycopg://learning@db:5432/learning_platform
+      PGPASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      PGTZ: UTC
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set a persistent JWT_SECRET_KEY in .env}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
     volumes:
-      - type: bind
-        source: ${DATA_ROOT:-/srv/learning-platform}/data
-        target: /runtime/data
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${DATA_ROOT:-/srv/learning-platform}/uploads
-        target: /runtime/uploads
-        bind:
-          create_host_path: false
-      - type: bind
-        source: ${DATA_ROOT:-/srv/learning-platform}/logs
-        target: /runtime/logs
-        bind:
-          create_host_path: false
+      - uploads:/runtime/uploads
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+volumes:
+  pgdata:
+  uploads:

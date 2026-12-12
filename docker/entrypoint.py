@@ -1,4 +1,4 @@
-"""Fail closed on missing mounted data; never seed, repair or download anything."""
+"""Validate Linux container settings before starting the application."""
 from __future__ import annotations
 
 import os
@@ -18,17 +18,10 @@ def require_writable_directory(path: Path) -> None:
 
 
 def validate_runtime(environ: dict[str, str]) -> None:
-    data = Path(environ.get("LOCAL_DATA_DIR", "/runtime/data"))
-    database = Path(environ.get("LOCAL_DATABASE_PATH", str(data / "windows-classroom.db")))
-    for path in (data, Path(environ.get("UPLOAD_DIR", "/runtime/uploads")), Path(environ.get("LOG_DIR", "/runtime/logs"))):
-        require_writable_directory(path)
-    for path in (database, database.parent / ".sqlite-bootstrap.json"):
-        if not path.is_file():
-            raise RuntimeError(f"Required imported file is missing: {path}. Mount existing data; automatic seeding is disabled.")
-        if not os.access(path, os.R_OK):
-            raise RuntimeError(f"Required imported file is not readable: {path}")
-    if not os.access(database, os.W_OK):
-        raise RuntimeError(f"Database must be writable by UID/GID 10001:10001: {database}")
+    if not environ.get("DATABASE_URL", "").startswith("postgresql+psycopg://"):
+        raise RuntimeError("Set DATABASE_URL to a postgresql+psycopg:// URL.")
+    for name, default in (("UPLOAD_DIR", "/runtime/uploads"), ("LOG_DIR", "/runtime/logs")):
+        require_writable_directory(Path(environ.get(name, default)))
     frontend = Path(environ.get("FRONTEND_INDEX_PATH", "/app/frontend/index.html"))
     if not frontend.is_file():
         raise RuntimeError(f"Image frontend is missing: {frontend}")

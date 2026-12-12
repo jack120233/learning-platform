@@ -3,11 +3,12 @@
 定义邮箱验证码相关的数据库模型。
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, Enum, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.time_utils import as_utc
 from app.models.base import BaseModel
 
 
@@ -27,7 +28,7 @@ class EmailCode(BaseModel):
     __tablename__ = "email_codes"
 
     email: Mapped[str] = mapped_column(
-        String(100),
+        String(254),
         index=True,
         nullable=False,
         comment="邮箱地址",
@@ -61,7 +62,7 @@ class EmailCode(BaseModel):
     @property
     def is_expired(self) -> bool:
         """检查验证码是否过期"""
-        return datetime.utcnow() > self.expires_at
+        return datetime.now(timezone.utc) > as_utc(self.expires_at)
 
     @property
     def is_valid(self) -> bool:
