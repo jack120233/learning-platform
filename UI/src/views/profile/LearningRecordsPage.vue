@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { usePagination } from '@/composables/usePagination'
+import { normalizeUploadUrl } from '@/utils/url'
 import { deleteLearningRecords, fetchLearningRecords } from '@/api/profile'
 import {
   fetchMyLearningCourseDistribution,
@@ -368,7 +369,7 @@ onMounted(() => {
               @change="checked => handleSelectionChange(record.id, Boolean(checked))"
             />
 
-            <el-image :src="record.course_cover || ''" fit="cover" class="record-cover" lazy>
+            <el-image :src="normalizeUploadUrl(record.course_cover)" fit="cover" class="record-cover" lazy>
               <template #error>
                 <div class="cover-placeholder">
                   <el-icon :size="32" color="#ccc"><Picture /></el-icon>

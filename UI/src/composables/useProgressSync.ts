@@ -1,5 +1,6 @@
 import { ref, onUnmounted } from 'vue'
 import { useLearnStore } from '@/store/learn'
+import request from '@/api'
 import { saveProgress, type SaveProgressRequest } from '@/api/learning'
 
 interface UseProgressSyncOptions {
@@ -142,7 +143,7 @@ export function useProgressSync(options: UseProgressSyncOptions = {}) {
     })
 
     navigator.sendBeacon(
-      '/api/v1/learning/progress',
+      request.getUri({ url: '/learning/progress' }),
       new Blob([payload], { type: 'application/json' })
     )
   }

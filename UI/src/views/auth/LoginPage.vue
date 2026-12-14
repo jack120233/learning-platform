@@ -6,6 +6,7 @@ import { User, Lock } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useUserStore } from '@/store/user'
 import { login } from '@/api/auth'
+import { STORAGE_KEYS } from '@/utils/storage'
 import { emailOrPhoneRules } from '@/utils/validators'
 import AuthLayout from '@/layouts/AuthLayout.vue'
 
@@ -78,9 +79,9 @@ const handleLogin = async () => {
 
     // 处理"记住我"
     if (formData.value.rememberMe) {
-      localStorage.setItem('edu_remember_login_id', formData.value.loginId)
+      localStorage.setItem(STORAGE_KEYS.rememberedLoginId, formData.value.loginId)
     } else {
-      localStorage.removeItem('edu_remember_login_id')
+      localStorage.removeItem(STORAGE_KEYS.rememberedLoginId)
     }
 
     ElMessage.success('登录成功')
@@ -135,7 +136,7 @@ onMounted(() => {
   }
 
   // 恢复"记住我"状态
-  const rememberedLoginId = localStorage.getItem('edu_remember_login_id')
+  const rememberedLoginId = localStorage.getItem(STORAGE_KEYS.rememberedLoginId)
   if (rememberedLoginId) {
     formData.value.loginId = rememberedLoginId
     formData.value.rememberMe = true

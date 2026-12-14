@@ -1,4 +1,5 @@
 import { onUnmounted, ref } from 'vue'
+import { STORAGE_KEYS } from '@/utils/storage'
 import {
   saveLearningSession,
   type LearningSessionEndReason,
@@ -18,7 +19,7 @@ interface QueuedSessionItem {
   queued_at: string
 }
 
-const QUEUE_KEY = 'learning_session_retry_queue'
+const QUEUE_KEY = STORAGE_KEYS.learningSessionRetryQueue
 const QUEUE_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const DOCUMENT_IDLE_MS = 5 * 60 * 1000
 const DOCUMENT_CAP_SECONDS = 20 * 60

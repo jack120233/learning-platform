@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete } from '@element-plus/icons-vue'
 import { usePagination } from '@/composables/usePagination'
+import { normalizeUploadUrl } from '@/utils/url'
 import { deleteMyFeedback, fetchMyFeedbacks } from '@/api/profile'
 import type { FeedbackItem } from '@/api/profile'
 import FeedbackForm from '@/components/feedback/FeedbackForm.vue'
@@ -328,8 +329,8 @@ watch(() => route.query.refresh, () => {
               <el-image
                 v-for="(img, index) in feedback.images.slice(0, 4)"
                 :key="index"
-                :src="img"
-                :preview-src-list="feedback.images"
+                :src="normalizeUploadUrl(img)"
+                :preview-src-list="feedback.images.map(normalizeUploadUrl)"
                 :initial-index="index"
                 fit="cover"
                 class="feedback-image"

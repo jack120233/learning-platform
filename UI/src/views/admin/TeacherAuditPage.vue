@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { usePagination } from '@/composables/usePagination'
+import { normalizeUploadUrl } from '@/utils/url'
 import {
   fetchTeacherAudits,
   reviewTeacher,
@@ -188,7 +189,7 @@ onMounted(() => {
                 <a
                   v-for="(url, index) in currentAudit.certificate_urls"
                   :key="url"
-                  :href="url"
+                  :href="normalizeUploadUrl(url)"
                   target="_blank"
                   rel="noreferrer"
                   class="certificate-link"

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { fetchMyPermissions } from '@/api/profile'
+import { STORAGE_KEYS } from '@/utils/storage'
 
 export type UserRole = 'student' | 'teacher' | 'admin' | null
 export type UserStatus = 'active' | 'disabled' | 'pending' | null
@@ -26,14 +27,6 @@ interface LoginInfo {
 type UserInfoInput = Partial<UserInfo> & {
   user_id?: unknown
 }
-
-const STORAGE_KEYS = {
-  accessToken: 'access_token',
-  refreshToken: 'refresh_token',
-  userInfo: 'user_info',
-  permissionCodes: 'permission_codes',
-  rememberedLoginId: 'edu_remember_login_id',
-} as const
 
 const EMPTY_USER_INFO: UserInfo = {
   userId: null,

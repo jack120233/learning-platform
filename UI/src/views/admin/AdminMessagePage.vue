@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { ChatDotRound, Delete, Message, Search } from '@element-plus/icons-vue'
 import { usePagination } from '@/composables/usePagination'
+import { normalizeUploadUrl } from '@/utils/url'
 import { useUserStore } from '@/store/user'
 import {
   batchDeleteAdminFeedbacks,
@@ -739,8 +740,8 @@ onMounted(() => {
                     <el-image
                       v-for="(img, index) in currentFeedback.images"
                       :key="img"
-                      :src="img"
-                      :preview-src-list="currentFeedback.images"
+                      :src="normalizeUploadUrl(img)"
+                      :preview-src-list="currentFeedback.images.map(normalizeUploadUrl)"
                       :initial-index="Number(index)"
                       fit="cover"
                       class="feedback-image"

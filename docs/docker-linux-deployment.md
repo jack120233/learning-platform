@@ -56,6 +56,8 @@ ssh -N -L 18000:127.0.0.1:8000 用户@服务器
 
 局域网部署可在 `.env` 中将 `APP_BIND` 改为服务器的内网 IP，用 `APP_PORT` 修改端口，然后运行 `docker compose up -d --wait`。对外提供服务建议保留回环监听，用 HTTPS 反向代理转发整个站点，并允许所需的上传大小和超时时间。
 
+若反向代理使用子路径（如 `/learning/`），在 `.env` 中设置 `VITE_BASE_PATH=/learning/` 并重新构建应用。网关需将 `/learning` 重定向至 `/learning/`，转发时去掉 `/learning` 前缀。网页、API、上传文件和 PDF 资源都经该子路径访问。
+
 检查 `docker compose ps` 两个服务均为 healthy，健康接口会实际查询数据库。用管理员检查用户及权限，用老师上传并发布课程，用学生打开课件并保存进度。执行 `docker compose up -d --force-recreate --wait` 后再次确认进度和文件。排查启动失败可运行 `docker compose logs --tail=100 app db`。
 
 ## 备份、恢复与更新

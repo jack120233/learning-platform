@@ -32,6 +32,7 @@ import { BREAKPOINT_VALUES, useBreakpoint } from '@/composables/useBreakpoint'
 import { useLearningSession } from '@/composables/useLearningSession'
 import { useProgressSync } from '@/composables/useProgressSync'
 import { formatDuration } from '@/utils/format'
+import { DEFAULT_COURSE_COVER } from '@/utils/course'
 import { normalizeUploadUrl } from '@/utils/url'
 
 const route = useRoute()
@@ -921,7 +922,7 @@ onUnmounted(() => {
         <!-- 音频播放器 -->
         <div v-else-if="activeResource.resourceType === 'audio'" class="audio-container">
           <div class="audio-cover">
-            <img :src="learnStore.currentCourseCover || '/placeholder-audio.png'" alt="audio cover" />
+            <img :src="learnStore.currentCourseCover || DEFAULT_COURSE_COVER" alt="audio cover" />
           </div>
           <div class="audio-info">
             <h3>{{ activeResource.fileUrl?.split('/').pop() || '音频' }}</h3>

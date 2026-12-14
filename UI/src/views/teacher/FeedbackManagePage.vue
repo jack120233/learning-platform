@@ -4,6 +4,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { Back, ChatDotRound, Search } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { usePagination } from '@/composables/usePagination'
+import { normalizeUploadUrl } from '@/utils/url'
 import { useUserStore } from '@/store/user'
 import {
   fetchTeacherFeedbackDetail,
@@ -236,8 +237,8 @@ onMounted(() => {
               <el-image
                 v-for="(img, index) in row.images"
                 :key="index"
-                :src="img"
-                :preview-src-list="row.images"
+                :src="normalizeUploadUrl(img)"
+                :preview-src-list="row.images.map(normalizeUploadUrl)"
                 :initial-index="Number(index)"
                 fit="cover"
                 class="preview-image"
@@ -337,8 +338,8 @@ onMounted(() => {
                 <el-image
                   v-for="(img, index) in currentFeedback.images"
                   :key="index"
-                  :src="img"
-                  :preview-src-list="currentFeedback.images"
+                  :src="normalizeUploadUrl(img)"
+                  :preview-src-list="currentFeedback.images.map(normalizeUploadUrl)"
                   :initial-index="index"
                   fit="cover"
                   class="feedback-image"

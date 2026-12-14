@@ -29,6 +29,7 @@ import {
 } from '@/api/learning'
 import { formatFileSize, formatDuration, formatDate } from '@/utils/format'
 import { DEFAULT_COURSE_COVER, resolveCourseCoverUrl } from '@/utils/course'
+import { normalizeUploadUrl } from '@/utils/url'
 import FeedbackForm from '@/components/feedback/FeedbackForm.vue'
 
 const route = useRoute()
@@ -56,7 +57,8 @@ const downloadingMap = ref<Record<number, boolean>>({})
 
 // 预览状态
 const previewVisible = ref(false)
-const previewUrl = ref('')
+const previewMaterial = ref<CourseMaterial>()
+const previewUrl = computed(() => normalizeUploadUrl(previewMaterial.value?.file_url))
 const previewType = ref<'pdf' | 'docx' | 'pptx' | 'image' | null>(null)
 
 // 计算属性
@@ -252,7 +254,7 @@ async function handleDownload(material: CourseMaterial) {
   downloadingMap.value[material.material_id] = true
   try {
     // 使用 fetch + Blob 下载
-    const response = await fetch(material.file_url)
+    const response = await fetch(normalizeUploadUrl(material.file_url))
     const blob = await response.blob()
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -286,7 +288,7 @@ function handlePreview(material: CourseMaterial) {
     return
   }
   
-  previewUrl.value = material.file_url
+  previewMaterial.value = material
   previewType.value = type
   previewVisible.value = true
 }
@@ -657,7 +659,7 @@ function openChapterResource(resource: CourseResource) {
     <!-- 资料预览弹窗 -->
     <el-dialog
       v-model="previewVisible"
-      :title="course?.materials?.find(m => m.file_url === previewUrl)?.file_name || '资料预览'"
+      :title="previewMaterial?.file_name || '资料预览'"
       width="90%"
       class="preview-dialog"
       destroy-on-close

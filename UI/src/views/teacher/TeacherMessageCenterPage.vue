@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Bell, ChatDotRound, Delete, RefreshRight, Search } from '@element-plus/icons-vue'
 import { usePagination } from '@/composables/usePagination'
+import { normalizeUploadUrl } from '@/utils/url'
 import { useUserStore } from '@/store/user'
 import {
   deleteMessage,
@@ -1048,8 +1049,8 @@ watch(notices, (currentNotices) => {
                 <el-image
                   v-for="(img, index) in currentFeedback.images"
                   :key="img"
-                  :src="img"
-                  :preview-src-list="currentFeedback.images"
+                  :src="normalizeUploadUrl(img)"
+                  :preview-src-list="currentFeedback.images.map(normalizeUploadUrl)"
                   :initial-index="index"
                   fit="cover"
                   class="feedback-image"

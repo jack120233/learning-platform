@@ -5,6 +5,7 @@ COPY UI/package.json UI/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY UI/ ./
 COPY docker/prepare-offline-assets.mjs /build/prepare-offline-assets.mjs
+ARG VITE_BASE_PATH=/
 RUN npm pack pdfjs-dist@3.1.81 --pack-destination /tmp \
     && mkdir /tmp/pdfjs \
     && tar -xzf /tmp/pdfjs-dist-3.1.81.tgz -C /tmp/pdfjs \

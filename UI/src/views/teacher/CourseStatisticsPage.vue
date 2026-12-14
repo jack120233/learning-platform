@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search, TrendCharts, VideoPlay } from '@element-plus/icons-vue'
 import { usePagination } from '@/composables/usePagination'
+import { normalizeUploadUrl } from '@/utils/url'
 import {
   fetchTeacherStatisticsCourses,
   type TeacherCourseStatisticsItem,
@@ -126,7 +127,7 @@ onMounted(() => {
         <el-table-column label="课程" min-width="260">
           <template #default="{ row }">
             <div class="course-cell">
-              <el-image :src="row.course_cover || ''" fit="cover" class="cover-image">
+              <el-image :src="normalizeUploadUrl(row.course_cover)" fit="cover" class="cover-image">
                 <template #error>
                   <div class="cover-placeholder"><el-icon><VideoPlay /></el-icon></div>
                 </template>

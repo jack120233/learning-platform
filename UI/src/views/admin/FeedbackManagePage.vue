@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { Search, ChatDotRound } from '@element-plus/icons-vue'
 import { usePagination } from '@/composables/usePagination'
+import { normalizeUploadUrl } from '@/utils/url'
 import {
   fetchFeedbacks,
   fetchFeedbackDetail,
@@ -430,8 +431,8 @@ onMounted(() => {
                     <el-image
                       v-for="(img, index) in currentFeedback.images"
                       :key="index"
-                      :src="img"
-                      :preview-src-list="currentFeedback.images"
+                      :src="normalizeUploadUrl(img)"
+                      :preview-src-list="currentFeedback.images.map(normalizeUploadUrl)"
                       :initial-index="Number(index)"
                       fit="cover"
                       class="feedback-image"

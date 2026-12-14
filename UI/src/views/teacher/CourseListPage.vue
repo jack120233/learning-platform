@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Bottom, ChatDotRound, Delete, Edit, Plus, Search, Upload, VideoPlay } from '@element-plus/icons-vue'
 import { usePagination } from '@/composables/usePagination'
+import { normalizeUploadUrl } from '@/utils/url'
 import { useUserStore } from '@/store/user'
 import {
   archiveCourse,
@@ -428,7 +429,7 @@ onMounted(() => {
 
         <el-table-column label="封面" width="100" align="center">
           <template #default="{ row }">
-            <el-image :src="row.cover_url || ''" fit="cover" class="cover-image">
+            <el-image :src="normalizeUploadUrl(row.cover_url)" fit="cover" class="cover-image">
               <template #error>
                 <div class="cover-placeholder">
                   <el-icon><VideoPlay /></el-icon>

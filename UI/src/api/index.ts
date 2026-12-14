@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import { ElMessage } from 'element-plus'
+import { STORAGE_KEYS } from '@/utils/storage'
 
 declare module 'axios' {
   interface AxiosRequestConfig {
@@ -31,7 +32,7 @@ export interface PaginatedData<T> {
 
 // 创建axios实例
 const service: AxiosInstance = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
+  baseURL: import.meta.env.VITE_API_BASE_URL || `${import.meta.env.BASE_URL}api/v1`,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
@@ -60,7 +61,7 @@ function shouldShowErrorMessage(config?: { skipErrorMessage?: boolean }) {
 // 请求拦截器
 service.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('access_token')
+    const token = localStorage.getItem(STORAGE_KEYS.accessToken)
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -99,17 +100,17 @@ service.interceptors.response.use(
       if (!isRefreshing) {
         isRefreshing = true
         try {
-          const refreshToken = localStorage.getItem('refresh_token')
+          const refreshToken = localStorage.getItem(STORAGE_KEYS.refreshToken)
           if (!refreshToken) {
             throw new Error('无刷新令牌')
           }
 
-          const res = await axios.post('/api/v1/auth/refresh', {
+          const res = await axios.post(service.getUri({ url: '/auth/refresh' }), {
             refresh_token: refreshToken,
           })
 
           const { access_token } = res.data.data
-          localStorage.setItem('access_token', access_token)
+          localStorage.setItem(STORAGE_KEYS.accessToken, access_token)
 
           onTokenRefreshed(access_token)
           isRefreshing = false
@@ -121,11 +122,11 @@ service.interceptors.response.use(
           return service(config)
         } catch (refreshError) {
           // 刷新失败，清除登录态
-          localStorage.removeItem('access_token')
-          localStorage.removeItem('refresh_token')
-          localStorage.removeItem('user_info')
-          localStorage.removeItem('permission_codes')
-          window.location.href = '/login'
+          localStorage.removeItem(STORAGE_KEYS.accessToken)
+          localStorage.removeItem(STORAGE_KEYS.refreshToken)
+          localStorage.removeItem(STORAGE_KEYS.userInfo)
+          localStorage.removeItem(STORAGE_KEYS.permissionCodes)
+          window.location.href = `${import.meta.env.BASE_URL}login`
           return Promise.reject(refreshError)
         }
       }
