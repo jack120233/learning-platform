@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.core.dependencies import CurrentUser, DBSession
 from app.core.exceptions import ForbiddenException, NotFoundException, ValidationException
-from app.models.course import CourseTag
+from app.models.course import Course, CourseTag
 from app.models.user import User
 from app.schemas.common import ApiResponse, PageData
 from app.schemas.course import (
@@ -45,29 +45,20 @@ def require_teacher_or_admin_access(current_user: User) -> None:
         raise ForbiddenException("仅老师或管理员可操作课程资源")
 
 
-def build_course_list_item(course) -> CourseListResponse:
-    return CourseListResponse(
-        id=course.id,
-        title=course.title,
-        subtitle=course.subtitle,
-        cover_url=course.cover_url,
-        teacher_id=course.teacher_id,
-        teacher_name=None,
-        price=course.price,
-        original_price=course.original_price,
-        level=course.level,
-        status=course.status,
-        is_free=course.is_free,
-        total_duration=course.total_duration,
-        total_sections=course.total_sections,
-        student_count=course.student_count,
-        rating=course.rating,
-        rating_count=course.rating_count,
-        author=course.author,
-        view_count=0,
-        created_at=course.created_at,
-        published_at=course.published_at,
-    )
+async def build_course_list_items(db: DBSession, courses: list[Course]) -> list[CourseListResponse]:
+    """只为未署名课程批量查询讲师，其他字段由响应模型从课程读取。"""
+    teacher_ids = {course.teacher_id for course in courses if not course.author}
+    teacher_names = {}
+    if teacher_ids:
+        result = await db.execute(select(User.id, User.username).where(User.id.in_(teacher_ids)))
+        teacher_names = dict(result.all())
+
+    items = []
+    for course in courses:
+        item = CourseListResponse.model_validate(course)
+        item.teacher_name = course.author or teacher_names.get(course.teacher_id)
+        items.append(item)
+    return items
 
 
 @router.get(
@@ -92,7 +83,7 @@ async def get_courses(
         page=page,
         page_size=page_size,
     )
-    items = [build_course_list_item(course) for course in courses]
+    items = await build_course_list_items(db, courses)
     return ApiResponse.success(
         data=PageData.create(items=items, total=total, page=page, page_size=page_size),
     )
@@ -131,7 +122,7 @@ async def search_courses(
         page=page,
         page_size=page_size,
     )
-    items = [build_course_list_item(course) for course in courses]
+    items = await build_course_list_items(db, courses)
     return ApiResponse.success(
         data=PageData.create(items=items, total=total, page=page, page_size=page_size),
     )
@@ -149,7 +140,7 @@ async def get_homepage_courses(
 ) -> ApiResponse[list[CourseListResponse]]:
     """获取首页课程接口"""
     courses = await course_service.get_homepage_courses(db, limit)
-    items = [build_course_list_item(course) for course in courses]
+    items = await build_course_list_items(db, courses)
     return ApiResponse.success(data=items)
 
 
@@ -175,7 +166,7 @@ async def get_my_courses(
         page=page,
         page_size=page_size,
     )
-    items = [build_course_list_item(course) for course in courses]
+    items = await build_course_list_items(db, courses)
     return ApiResponse.success(
         data=PageData.create(items=items, total=total, page=page, page_size=page_size),
     )
@@ -206,7 +197,7 @@ async def get_manage_courses(
         page=page,
         page_size=page_size,
     )
-    items = [build_course_list_item(course) for course in courses]
+    items = await build_course_list_items(db, courses)
     return ApiResponse.success(
         data=PageData.create(items=items, total=total, page=page, page_size=page_size),
     )

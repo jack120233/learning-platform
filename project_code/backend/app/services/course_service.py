@@ -12,8 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import ForbiddenException, NotFoundException, ValidationException
 from app.core.resource_types import normalize_resource_type
+from app.models.category import Category
 from app.models.content import Chapter, Resource, Section
 from app.models.course import Course, CourseMaterial, CourseTag
+from app.models.tag import Tag
 from app.models.user import User
 from app.schemas.content import ChapterWithSections, ResourceResponse, SectionResponse
 from app.schemas.course import (
@@ -426,13 +428,27 @@ class CourseService:
         """搜索课程"""
         query = select(Course).where(Course.status == "published")
 
-        if keyword:
-            query = query.where(
-                or_(
-                    Course.title.ilike(f"%{keyword}%"),
-                    Course.description.ilike(f"%{keyword}%"),
-                )
+        # 词项之间取交集，关联表用 EXISTS 避免重复课程影响计数和分页。
+        fields = (Course.title, Course.subtitle, Course.summary, Course.description, Course.author)
+        for term in (keyword or "").strip().split():
+            escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = f"%{escaped}%"
+            tag_match = (
+                select(CourseTag.id)
+                .join(Tag, Tag.id == CourseTag.tag_id)
+                .where(CourseTag.course_id == Course.id, Tag.name.ilike(pattern, escape="\\"))
+                .exists()
             )
+            category_match = (
+                select(Category.id)
+                .where(Category.id == Course.category_id, Category.name.ilike(pattern, escape="\\"))
+                .exists()
+            )
+            query = query.where(or_(
+                *(field.ilike(pattern, escape="\\") for field in fields),
+                tag_match,
+                category_match,
+            ))
         if category_id:
             query = query.where(Course.category_id == category_id)
         if level:
@@ -448,9 +464,15 @@ class CourseService:
         total_result = await db.execute(count_query)
         total = total_result.scalar() or 0
 
-        sort_column = getattr(Course, sort_by, Course.published_at)
+        sort_column = {
+            "published_at": Course.published_at,
+            "student_count": Course.student_count,
+            "created_at": Course.created_at,
+            "rating": Course.rating,
+        }.get(sort_by, Course.published_at)
         query = query.order_by(
-            sort_column.asc().nulls_first() if sort_order == "asc" else sort_column.desc().nulls_last()
+            sort_column.asc().nulls_first() if sort_order == "asc" else sort_column.desc().nulls_last(),
+            Course.id.desc(),
         )
         query = query.offset((page - 1) * page_size).limit(page_size)
 
@@ -462,7 +484,12 @@ class CourseService:
         query = (
             select(Course)
             .where(Course.status == "published")
-            .order_by(Course.rating.desc(), Course.student_count.desc())
+            .order_by(
+                Course.rating.desc(),
+                Course.student_count.desc(),
+                Course.published_at.desc().nulls_last(),
+                Course.id.desc(),
+            )
             .limit(limit)
         )
         result = await db.execute(query)

@@ -2,42 +2,22 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Upload, Delete, Back } from '@element-plus/icons-vue'
+import { Plus, Delete, Back } from '@element-plus/icons-vue'
 import Cropper from 'cropperjs'
 import 'cropperjs/dist/cropper.css'
 import {
   fetchCourseDetail,
-  fetchChapters,
-  fetchSections,
   createCourse,
   updateCourse,
-  publishCourse,
-  archiveCourse,
   uploadFile,
-  uploadMaterial,
-  deleteMaterial,
-  initChunkUpload,
-  uploadChunk,
-  completeChunkUpload,
   fetchTags,
   createTag,
   deleteTag,
-  type TeacherCourseDetail,
-  type ChapterItem,
-  type MaterialItem,
   type TagItem,
-  type UploadFileResponse,
 } from '@/api/teacher'
 import { fetchCategories, type CategoryItem } from '@/api/category'
 import { DEFAULT_COURSE_COVER, resolveCourseCoverUrl } from '@/utils/course'
-import {
-  DIRECT_UPLOAD_LIMIT_TEXT,
-  TOTAL_UPLOAD_LIMIT_TEXT,
-  buildChunkUploadInitPayload,
-  getUploadSizeExceededMessage,
-  resolveUploadMode,
-} from '@/utils/uploadLimits'
-import ChapterManager from './components/ChapterManager.vue'
+import { archivePublishedCourseForEdit } from './courseEditHelper'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,13 +27,12 @@ const isEdit = computed(() => !!route.params.courseId)
 const courseId = computed(() => Number(route.params.courseId))
 
 // 页面标题
-const pageTitle = computed(() => isEdit.value ? '编辑课程' : '创建课程')
+const pageTitle = computed(() => isEdit.value ? '编辑课程信息' : '创建课程')
 
 // 加载状态
-const isLoading = ref(false)
+const isLoading = ref(isEdit.value)
 const isSaving = ref(false)
 const isUploading = ref(false)
-const isMaterialUploading = ref(false)
 
 // 裁切状态
 const cropVisible = ref(false)
@@ -86,15 +65,6 @@ const deletingTagIds = ref<number[]>([])
 // 新标签输入
 const newTagInput = ref('')
 
-// 章节数据
-const chapters = ref<ChapterItem[]>([])
-
-// 配套资料
-const materials = ref<MaterialItem[]>([])
-
-// 课程详情（编辑模式）
-const courseDetail = ref<TeacherCourseDetail | null>(null)
-const isPublishedCourse = computed(() => courseDetail.value?.status === 'published')
 const hasCustomCover = computed(() => Boolean(form.value.cover_url?.trim()))
 const resolvedCoverPreview = computed(() => resolveCourseCoverUrl(form.value.cover_url))
 
@@ -143,14 +113,13 @@ async function loadTags() {
 
 // 加载课程详情
 async function loadCourseDetail() {
-  if (!courseId.value) return
-
-  isLoading.value = true
+  if (!courseId.value) return router.replace('/teacher/courses')
   try {
     const detail = await fetchCourseDetail(courseId.value)
-    // 兼容后端不同字段名
-    detail.course_id = detail.course_id || (detail as any).id
-    courseDetail.value = detail
+    if (!await archivePublishedCourseForEdit(courseId.value, detail.status)) {
+      await router.replace('/teacher/courses')
+      return
+    }
 
     // 填充表单
     form.value.title = detail.title
@@ -163,42 +132,6 @@ async function loadCourseDetail() {
     // 加载标签回显
     const loadedTags = detail.tags || []
     form.value.tags = loadedTags.map((t: any) => typeof t === 'number' ? t : (t.id || t.tag_id))
-
-    if (detail.chapters && detail.chapters.length > 0) {
-      chapters.value = detail.chapters
-    } else {
-      // 如果详情接口没返回章节，主动获取
-      const chapterList = await fetchChapters(courseId.value)
-      
-      // 遍历获取每个章节下的小节
-      const chaptersWithSections = await Promise.all((chapterList || []).map(async (ch: any) => {
-        try {
-          const sections = await fetchSections(courseId.value, ch.chapter_id || ch.id)
-          return {
-            ...ch,
-            chapter_id: ch.chapter_id || ch.id,
-            sections: sections || []
-          }
-        } catch (e) {
-          return {
-            ...ch,
-            chapter_id: ch.chapter_id || ch.id,
-            sections: []
-          }
-        }
-      }))
-      
-      chapters.value = chaptersWithSections
-    }
-    
-    materials.value = detail.materials || []
-
-    if (detail.status === 'published') {
-      const archived = await archivePublishedCourseForEdit()
-      if (!archived) {
-        router.push('/teacher/courses')
-      }
-    }
   } catch (error) {
     ElMessage.error('加载课程详情失败')
     router.push('/teacher/courses')
@@ -368,107 +301,6 @@ function getTagName(tagId: number) {
   return tags.value.find(t => t.id === tagId)?.name || `Tag-${tagId}`
 }
 
-async function handleMaterialUpload(options: { file: File }) {
-  if (isEdit.value && isPublishedCourse.value) {
-    await archivePublishedCourseForEdit()
-    return
-  }
-
-  if (!courseId.value) {
-    ElMessage.warning('请先保存课程后再上传资料')
-    return
-  }
-  const file = options.file
-  const validTypes = [
-    'application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv',
-    'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    'text/markdown', 'text/plain', 'application/zip', 'application/x-zip-compressed',
-  ]
-  if (!validTypes.includes(file.type) && !file.name.endsWith('.md') && !file.name.endsWith('.csv')) {
-    ElMessage.warning('仅支持 PDF、Word、PPT、Excel、Markdown、ZIP 等格式')
-    return
-  }
-
-  const uploadMode = resolveUploadMode(file.size)
-  if (uploadMode === 'blocked') {
-    ElMessage.warning(getUploadSizeExceededMessage())
-    return
-  }
-
-  isMaterialUploading.value = true
-  try {
-    const uploadResult = uploadMode === 'chunked'
-      ? await handleMaterialChunkUpload(file)
-      : await uploadFile(file)
-    const result = await uploadMaterial(courseId.value, {
-      name: file.name,
-      file_url: uploadResult.file_url,
-      file_size: uploadResult.file_size,
-      file_type: getFileExtension(file.name),
-    })
-    materials.value.push(result)
-    ElMessage.success('资料上传成功')
-  } catch (error) {
-    ElMessage.error('资料上传失败')
-  } finally {
-    isMaterialUploading.value = false
-  }
-}
-
-function getFileExtension(fileName: string) {
-  const extension = fileName.split('.').pop()?.trim().toLowerCase()
-  return extension || undefined
-}
-
-async function handleMaterialChunkUpload(file: File): Promise<UploadFileResponse> {
-  const requestedChunkSize = 10 * 1024 * 1024
-  const initResult = await initChunkUpload(buildChunkUploadInitPayload(file, requestedChunkSize))
-  const { upload_id: uploadId, chunk_size: chunkSize, total_chunks: totalChunks } = initResult
-  let nextChunkIndex = 0
-
-  async function uploadNextChunk() {
-    while (nextChunkIndex < totalChunks) {
-      const chunkIndex = nextChunkIndex++
-      const start = chunkIndex * chunkSize
-      const end = Math.min(start + chunkSize, file.size)
-      await uploadChunk(uploadId, chunkIndex, file.slice(start, end))
-    }
-  }
-
-  await Promise.all(
-    Array.from({ length: Math.min(3, totalChunks) }, () => uploadNextChunk()),
-  )
-
-  return completeChunkUpload({
-    upload_id: uploadId,
-    file_name: file.name,
-    total_chunks: totalChunks,
-  })
-}
-
-async function handleDeleteMaterial(material: MaterialItem) {
-  if (isEdit.value && isPublishedCourse.value) {
-    await archivePublishedCourseForEdit()
-    return
-  }
-
-  if (!courseId.value) return
-  try {
-    await deleteMaterial(courseId.value, material.material_id)
-    materials.value = materials.value.filter(m => m.material_id !== material.material_id)
-    ElMessage.success('资料已删除')
-  } catch (error) {
-    ElMessage.error('删除失败')
-  }
-}
-
-function formatFileSize(bytes: number) {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
-}
-
 async function validateCourseForm() {
   try {
     await formRef.value.validate()
@@ -479,33 +311,11 @@ async function validateCourseForm() {
   }
 }
 
-function checkPublishReady() {
-  const missing: string[] = []
-  if (!form.value.title) missing.push('课程标题')
-  if (!form.value.summary) missing.push('课程简介')
-  if (!form.value.category_id) missing.push('课程分类')
-  if (chapters.value.length === 0) missing.push('至少 1 个章节')
-  const hasResources = chapters.value.some(ch =>
-    (ch.resources && ch.resources.length > 0) ||
-    (ch.sections && ch.sections.some(s => s.resources && s.resources.length > 0))
-  )
-  if (!hasResources) missing.push('至少 1 个学习资源')
-  return {
-    canPublish: missing.length === 0,
-    missingItems: missing,
-  }
-}
-
-async function handleSaveDraft(isSilent = false) {
-  if (isEdit.value && isPublishedCourse.value) {
-    await archivePublishedCourseForEdit()
-    return false
-  }
-
-  const isValid = await validateCourseForm()
-  if (!isValid) return false
+async function handleSave(openContent: boolean) {
+  if (isSaving.value || isLoading.value) return
   isSaving.value = true
   try {
+    if (!await validateCourseForm()) return
     const data = {
       title: form.value.title,
       cover_url: normalizeCoverUrl(form.value.cover_url),
@@ -515,135 +325,25 @@ async function handleSaveDraft(isSilent = false) {
       author: form.value.author || undefined,
       tag_ids: form.value.tags.length > 0 ? form.value.tags : undefined,
     }
-    let result: TeacherCourseDetail
-    if (isEdit.value && courseId.value) {
-      result = await updateCourse(courseId.value, data)
-    } else {
-      result = await createCourse(data)
-      const resolvedCourseId = result.course_id || (result as any).id
-      if (resolvedCourseId) {
-        router.replace(`/teacher/courses/${resolvedCourseId}/edit`)
-      }
-    }
-    courseDetail.value = {
-      ...result,
-      course_id: result.course_id || (result as any).id
-    }
-    if (!isSilent) {
+    if (isEdit.value) {
+      await updateCourse(courseId.value, data)
       ElMessage.success('保存成功')
+      if (openContent) await router.push(`/teacher/courses/${courseId.value}/content`)
+      return
     }
-    return true
-  } catch (error) {
+
+    const result = await createCourse(data)
+    const resolvedCourseId = result.course_id || result.id
+    ElMessage.success(openContent ? '创建成功' : '保存成功')
+    // 创建后替换表单历史记录，避免返回时重复提交草稿。
+    await router.replace(openContent && resolvedCourseId
+      ? `/teacher/courses/${resolvedCourseId}/content`
+      : '/teacher/courses')
+  } catch {
     ElMessage.error('保存失败')
-    return false
   } finally {
     isSaving.value = false
   }
-}
-
-function getResolvedCourseId() {
-  return courseDetail.value?.course_id || (courseDetail.value as any)?.id || courseId.value
-}
-
-function mergeCourseDetail(detail: TeacherCourseDetail, fallbackCourseId?: number) {
-  courseDetail.value = {
-    ...(courseDetail.value || {}),
-    ...detail,
-    course_id: detail.course_id || (detail as any).id || fallbackCourseId || 0,
-  }
-}
-
-async function archivePublishedCourseForEdit() {
-  if (!isPublishedCourse.value) return true
-
-  try {
-    await ElMessageBox.confirm(
-      '已发布课程不能直接编辑，请先下架后再编辑。',
-      '提示',
-      {
-        confirmButtonText: '下架',
-        cancelButtonText: '取消',
-        type: 'warning',
-        closeOnClickModal: false,
-      }
-    )
-    return await archiveCurrentCourse('课程已下架，可以继续编辑', '编辑前下架')
-  } catch (error) {
-    return false
-  }
-}
-
-async function archiveCurrentCourse(successMessage?: string, archiveReason?: string) {
-  const finalId = getResolvedCourseId()
-  if (!finalId) {
-    ElMessage.error('请先保存课程')
-    return false
-  }
-
-  isSaving.value = true
-  try {
-    const archivedCourse = await archiveCourse(finalId, {
-      archive_reason: archiveReason,
-    })
-    mergeCourseDetail(archivedCourse, finalId)
-    if (successMessage) {
-      ElMessage.success(successMessage)
-    }
-    return true
-  } catch (error) {
-    console.error('下架失败:', error)
-    return false
-  } finally {
-    isSaving.value = false
-  }
-}
-
-async function publishCurrentCourse(successMessage: string) {
-  const finalId = getResolvedCourseId()
-  if (!finalId) {
-    ElMessage.error('请先保存课程')
-    return false
-  }
-
-  isSaving.value = true
-  try {
-    const publishedCourse = await publishCourse(finalId)
-    mergeCourseDetail(publishedCourse, finalId)
-    ElMessage.success(successMessage)
-    router.push('/teacher/courses')
-    return true
-  } catch (error) {
-    // 拦截器已处理具体错误消息，此处仅提供兜底
-    console.error('发布失败:', error)
-    return false
-  } finally {
-    isSaving.value = false
-  }
-}
-
-async function handleSaveAndPublish() {
-  if (isEdit.value && isPublishedCourse.value) {
-    const archived = await archivePublishedCourseForEdit()
-    if (archived) {
-      ElMessage.info('课程已下架，请编辑后再保存或发布')
-    }
-    return
-  }
-
-  const isValid = await validateCourseForm()
-  if (!isValid) return
-
-  const check = checkPublishReady()
-  if (!check.canPublish) {
-    ElMessage.warning(`以下内容缺失，无法发布：${check.missingItems.join('、')}`)
-    return
-  }
-
-  // 执行静默保存
-  const saveSuccess = await handleSaveDraft(true)
-  if (!saveSuccess) return
-
-  await publishCurrentCourse('保存并发布成功')
 }
 
 function handleBack() {
@@ -664,6 +364,16 @@ onMounted(async () => {
     <div class="page-header">
       <el-button text :icon="Back" @click="handleBack">返回列表</el-button>
       <h2 class="page-title">{{ pageTitle }}</h2>
+      <el-button
+        v-if="isEdit"
+        type="primary"
+        plain
+        :disabled="isLoading || isSaving"
+        @click="router.push(`/teacher/courses/${courseId}/content`)"
+      >
+        管理课程内容（目录章节）
+      </el-button>
+      <span v-else class="steps">第 1 步：填写课程基本信息 → 第 2 步：完善目录章节与资料</span>
     </div>
 
     <el-form
@@ -818,62 +528,15 @@ onMounted(async () => {
         />
       </el-form-item>
 
-      <el-divider content-position="left">课程全局资料区</el-divider>
-
-      <el-form-item label="配套资料" v-if="isEdit && courseId">
-        <el-upload
-          class="material-upload"
-          :show-file-list="false"
-          :http-request="handleMaterialUpload"
-          :disabled="isMaterialUploading"
-          accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.md,.txt,.zip"
-        >
-          <el-button type="primary" plain :icon="Upload" :loading="isMaterialUploading">上传资料</el-button>
-        </el-upload>
-        <div class="material-tip">
-          上传课程大纲或全局参考资料（支持 PDF、PPT、Word、Excel、Markdown、ZIP 等），{{ DIRECT_UPLOAD_LIMIT_TEXT }} 以内普通上传，超过 {{ DIRECT_UPLOAD_LIMIT_TEXT }} 走分片，最大 {{ TOTAL_UPLOAD_LIMIT_TEXT }}，最多 10 个
-        </div>
-
-        <div v-if="materials.length > 0" class="material-list">
-          <div v-for="material in materials" :key="material.material_id" class="material-item">
-            <span class="material-name">{{ material.file_name }}</span>
-            <span class="material-size">{{ formatFileSize(material.file_size) }}</span>
-            <el-button text size="small" type="danger" :icon="Delete" @click="handleDeleteMaterial(material)">
-              删除
-            </el-button>
-          </div>
-        </div>
-      </el-form-item>
-
-      <el-divider content-position="left">课程内容管理</el-divider>
-
-      <el-form-item v-if="isEdit && courseId">
-        <ChapterManager
-          :course-id="courseId"
-          v-model:chapters="chapters"
-        />
-      </el-form-item>
-      <el-form-item v-else>
-        <el-alert
-          type="info"
-          :closable="false"
-          show-icon
-        >
-          <template #title>
-            请先保存课程基本信息后，再管理章节目录和学习资源
-          </template>
-        </el-alert>
-      </el-form-item>
-
-      <el-form-item class="form-actions">
-        <el-button @click="handleBack">返回列表</el-button>
-        <el-button type="primary" plain :loading="isSaving" @click="handleSaveDraft()">
-          保存草稿
+      <div class="form-actions">
+        <el-button :disabled="isSaving" @click="handleBack">返回列表</el-button>
+        <el-button type="primary" plain :disabled="isSaving" @click="handleSave(false)">
+          {{ isEdit ? '保存修改' : '保存草稿并返回' }}
         </el-button>
-        <el-button v-if="isEdit" type="primary" :loading="isSaving" @click="handleSaveAndPublish">
-          保存并发布
+        <el-button type="primary" :loading="isSaving" @click="handleSave(true)">
+          {{ isEdit ? '保存并管理课程内容' : '保存并下一步（编辑章节内容）' }}
         </el-button>
-      </el-form-item>
+      </div>
     </el-form>
 
     <el-dialog
@@ -902,11 +565,17 @@ onMounted(async () => {
 .course-form-page {
   .page-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 16px;
     margin-bottom: 24px;
     padding-bottom: 16px;
     border-bottom: 1px solid $border-color-light;
+  }
+
+  .steps {
+    color: $text-secondary;
+    font-size: $font-size-sm;
   }
 
   .page-title {
@@ -1131,45 +800,6 @@ onMounted(async () => {
   }
 }
 
-.material-upload {
-  margin-bottom: 8px;
-}
-
-.material-tip {
-  font-size: $font-size-xs;
-  color: $text-tertiary;
-  margin-bottom: 12px;
-}
-
-.material-list {
-  margin-top: 16px;
-  border: 1px solid $border-color;
-  border-radius: $radius-sm;
-  overflow: hidden;
-
-  .material-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    border-bottom: 1px solid $border-color-light;
-
-    &:last-child {
-      border-bottom: none;
-    }
-
-    .material-name {
-      flex: 1;
-      color: $text-primary;
-    }
-
-    .material-size {
-      font-size: $font-size-sm;
-      color: $text-tertiary;
-    }
-  }
-}
-
 .cropper-container {
   width: 100%;
   height: 400px;
@@ -1181,6 +811,14 @@ onMounted(async () => {
 }
 
 .form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  .el-button {
+    margin: 0;
+  }
+
   margin-top: 32px;
   padding-top: 24px;
   border-top: 1px solid $border-color-light;

@@ -18,17 +18,24 @@ const { isMobile } = useBreakpoint()
 const showMobileNav = ref(false)
 
 const navItems = [
-  { label: '职业培训课堂', path: '/' },
+  { label: '首页', path: '/' },
+  { label: '课程', path: '/courses' },
 ]
 
-// 搜索关键词
+// 课程详情沿用目录的导航高亮。
+const activePath = computed(() => route.name === 'CourseDetail' ? '/courses' : route.path)
+
 const searchKeyword = ref('')
+watch(() => route.fullPath, () => {
+  searchKeyword.value = route.name === 'CourseCatalog' && typeof route.query.keyword === 'string'
+    ? route.query.keyword : ''
+}, { immediate: true })
 
 // 搜索处理
 const handleSearch = () => {
   if (!searchKeyword.value.trim()) return
   router.push({
-    path: '/',
+    path: '/courses',
     query: { keyword: searchKeyword.value.trim() },
   })
 }
@@ -136,11 +143,9 @@ watch(isMobile, (mobile) => {
       </button>
 
       <!-- Logo区域 -->
-      <router-link to="/" class="logo-section" custom v-slot="{ navigate }">
-        <div class="logo-section" @click="navigate">
-          <el-icon :size="32" color="#1890ff"><School /></el-icon>
-          <span class="logo-text">职业培训课堂</span>
-        </div>
+      <router-link to="/" class="logo-section">
+        <el-icon :size="32" color="#1890ff"><School /></el-icon>
+        <span class="logo-text">职业培训课堂</span>
       </router-link>
 
       <!-- 主导航菜单（PC端显示） -->
@@ -148,7 +153,7 @@ watch(isMobile, (mobile) => {
         <el-menu
           mode="horizontal"
           :ellipsis="false"
-          :default-active="$route.path"
+          :default-active="activePath"
           router
         >
           <el-menu-item
@@ -257,7 +262,7 @@ watch(isMobile, (mobile) => {
         <div class="drawer-header">
           <div class="drawer-logo">
             <el-icon :size="28" color="#1890ff"><School /></el-icon>
-            <span>职业培训课堂</span>
+            <span>导航</span>
           </div>
           <el-button text circle @click="showMobileNav = false">
             <el-icon :size="20"><Close /></el-icon>
@@ -270,7 +275,7 @@ watch(isMobile, (mobile) => {
             v-for="item in navItems"
             :key="item.path"
             class="nav-item"
-            :class="{ active: route.path === item.path }"
+            :class="{ active: activePath === item.path }"
             @click="handleMobileNavClick(item.path)"
           >
             {{ item.label }}
@@ -372,6 +377,7 @@ watch(isMobile, (mobile) => {
   gap: 8px;
   cursor: pointer;
   flex-shrink: 0;
+  text-decoration: none;
 
   .logo-text {
     position: relative;

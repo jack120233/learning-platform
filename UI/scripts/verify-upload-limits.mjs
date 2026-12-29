@@ -7,7 +7,7 @@ import ts from 'typescript'
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const uiRoot = path.resolve(scriptDir, '..')
 const uploadLimitsPath = path.join(uiRoot, 'src', 'utils', 'uploadLimits.ts')
-const courseFormPath = path.join(uiRoot, 'src', 'views', 'teacher', 'CourseFormPage.vue')
+const courseFormPath = path.join(uiRoot, 'src', 'views', 'teacher', 'CourseContentPage.vue')
 
 async function loadUploadLimitsModule() {
   const source = await readFile(uploadLimitsPath, 'utf8')

@@ -32,7 +32,7 @@ const currentPage = computed({
 
 // 每页条数
 const pageSizeModel = computed({
-  get: () => Number(route.query.page_size) || props.pageSize,
+  get: () => Math.min(Number(route.query.page_size) || props.pageSize, 50),
   set: (val) => {
     router.push({
       query: { ...route.query, page_size: val, page: 1 },
@@ -97,7 +97,7 @@ watch([displayPage, totalPages], () => {
     <el-pagination
       v-model:current-page="currentPage"
       v-model:page-size="pageSizeModel"
-      :page-sizes="[10, 20, 40, 60]"
+      :page-sizes="[10, 20, 40, 50]"
       :total="total"
       :layout="isMobile ? 'prev, pager, next' : 'total, sizes, prev, pager, next, jumper'"
       :pager-count="isMobile ? 5 : 7"

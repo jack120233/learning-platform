@@ -1,351 +1,116 @@
-<script setup lang="ts">
-const currentBanner = {
-  title: '欢迎来到职业培训课堂',
-}
-
-const featureCards = [
-  {
-    title: '系统化课程内容',
-    description: '从入门基础到岗位进阶，学习节奏更清晰。',
-  },
-  {
-    title: '多主题学习方向',
-    description: '围绕热门技能领域持续更新课程内容。',
-  },
-  {
-    title: '更适合长期学习',
-    description: '兼顾知识积累、实操训练与能力成长。',
-  },
-]
-</script>
-
 <template>
-  <div class="banner-carousel" role="region" aria-label="首页展示图">
-    <section class="banner-item" :aria-label="currentBanner.title">
-      <div class="banner-backdrop" aria-hidden="true">
-        <span class="backdrop-orb orb-left"></span>
-        <span class="backdrop-orb orb-right"></span>
-        <span class="backdrop-grid"></span>
-      </div>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="copy">
+      <div class="badge"><el-icon><School /></el-icon> 职业技能课堂</div>
+      <h1 id="hero-title">把课堂所学，<br />用在工作现场</h1>
+      <p>从基础知识到岗位实操，跟着系统课程逐步掌握职业技能。</p>
+      <router-link to="/courses">浏览全部课程 <el-icon><Right /></el-icon></router-link>
+    </div>
 
-      <div class="banner-copy">
-        <h2 class="banner-title">{{ currentBanner.title }}</h2>
-      </div>
-
-      <div class="banner-visual" aria-hidden="true">
-        <article class="visual-card visual-card--feature visual-card--primary">
-          <div class="card-window">
-            <span class="window-chip">WELCOME</span>
-            <div class="window-lines">
-              <span class="line line--strong"></span>
-              <span class="line"></span>
-              <span class="line line--short"></span>
-            </div>
-            <div class="window-bars">
-              <span class="bar bar--tall"></span>
-              <span class="bar"></span>
-              <span class="bar bar--mid"></span>
-            </div>
-          </div>
-          <strong>{{ featureCards[0].title }}</strong>
-          <span>{{ featureCards[0].description }}</span>
-        </article>
-
-        <div class="visual-stack">
-          <article
-            v-for="card in featureCards.slice(1)"
-            :key="card.title"
-            class="visual-card visual-card--mini"
-          >
-            <strong>{{ card.title }}</strong>
-            <span>{{ card.description }}</span>
-          </article>
-        </div>
-      </div>
-    </section>
-  </div>
+    <!-- 用连续的阶梯展示从理解到应用的学习路径。 -->
+    <div class="stage">
+      <svg viewBox="0 0 440 230" aria-hidden="true">
+        <defs>
+          <linearGradient id="step-face" x2="0" y2="1">
+            <stop stop-color="#a5f4ff" />
+            <stop offset="1" stop-color="#5b9fff" stop-opacity=".15" />
+          </linearGradient>
+          <g id="book">
+            <path d="M0 0 76 -38 148 -2 72 36Z" fill="#e5fbff" />
+            <path d="M0 0 72 36V54L0 18Z" fill="#70b2ff" />
+            <path d="M72 36 148 -2V16L72 54Z" fill="white" />
+            <path d="M0 18 72 54 148 16" fill="none" stroke="#285cd2" stroke-width="4" />
+            <path d="M19 -9 91 27" stroke="#91d9fa" stroke-width="3" />
+          </g>
+        </defs>
+        <g fill="url(#step-face)">
+          <path d="M34 145h72v78H34zM144 103h72v120h-72zM254 61h72v162h-72z" opacity=".42" />
+        </g>
+        <use href="#book" x="0" y="158" />
+        <use href="#book" x="110" y="116" />
+        <use href="#book" x="220" y="74" />
+        <path d="M44 106 Q84 24 181 40 T294 6" stroke="white" stroke-dasharray="5 7" stroke-width="2" fill="none" />
+        <path d="M294 72V6" stroke="#fff" stroke-width="4" />
+        <path d="M294 6q18 -9 34 0t34 0v33q-18 9 -34 0t-34 0Z" fill="#ffdb82" />
+        <circle cx="44" cy="106" r="6" fill="#ffdb82" />
+      </svg>
+      <ul>
+        <li><el-icon><Reading /></el-icon>体系化进阶</li>
+        <li><el-icon><Suitcase /></el-icon>实战导向</li>
+        <li><el-icon><Iphone /></el-icon>随时随地学习</li>
+      </ul>
+    </div>
+  </section>
 </template>
 
-<style lang="scss" scoped>
-.banner-carousel {
-  margin-bottom: 24px;
-}
-
-.banner-item {
-  position: relative;
+<style scoped>
+.hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(360px, 0.88fr);
+  grid-template-columns: 1fr 1fr;
   align-items: center;
-  gap: 28px;
-  min-height: 400px;
-  overflow: hidden;
-  border: 1px solid rgba(191, 219, 254, 0.9);
-  border-radius: 30px;
-  padding: 40px 38px;
-  background:
-    linear-gradient(135deg, rgba(30, 64, 175, 0.96) 0%, rgba(59, 130, 246, 0.94) 52%, rgba(125, 211, 252, 0.92) 100%);
-  box-shadow: 0 22px 52px rgba(37, 99, 235, 0.16);
-  isolation: isolate;
-}
-
-.banner-backdrop {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.backdrop-orb {
-  position: absolute;
-  border-radius: 999px;
-  filter: blur(4px);
-  opacity: 0.72;
-}
-
-.orb-left {
-  width: 320px;
-  height: 320px;
-  left: -96px;
-  top: 38px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0%, rgba(96, 165, 250, 0.04) 72%, transparent 100%);
-}
-
-.orb-right {
-  width: 360px;
-  height: 360px;
-  right: -120px;
-  bottom: -120px;
-  background: radial-gradient(circle, rgba(15, 23, 42, 0.34) 0%, rgba(15, 23, 42, 0.02) 70%, transparent 100%);
-}
-
-.backdrop-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.12) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.12) 1px, transparent 1px);
-  background-size: 54px 54px;
-  mask-image: linear-gradient(135deg, rgba(0, 0, 0, 0.36), transparent 72%);
-  opacity: 0.24;
-}
-
-.banner-copy {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 640px;
-  color: #eff6ff;
-}
-
-.banner-title {
-  margin: 0;
-  font-size: clamp(34px, 4.2vw, 52px);
-  line-height: 1.12;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-shadow: 0 10px 24px rgba(15, 23, 42, 0.2);
-}
-
-.banner-visual {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 16px;
-  justify-items: stretch;
-}
-
-.visual-stack {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.visual-card {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(219, 234, 254, 0.34);
+  gap: 24px;
+  padding: clamp(28px, 4vw, 56px) 6%;
+  color: white;
   border-radius: 24px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.1) 100%);
-  box-shadow:
-    0 18px 32px rgba(15, 23, 42, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(18px);
+    radial-gradient(ellipse at 88% 28%, #75f4ff80, transparent 38%),
+    radial-gradient(ellipse at 56% 120%, #7295ff99, transparent 48%),
+    linear-gradient(116deg, #172b77, #174fc0 54%, #149fce);
+  box-shadow: 0 15px 36px #1c4baf24;
 }
-
-.visual-card::after {
-  content: '';
-  position: absolute;
-  inset: auto -20% -42% auto;
-  width: 120px;
-  height: 120px;
-  border-radius: 999px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.24), transparent 68%);
-}
-
-.visual-card--feature {
-  padding: 22px;
-  animation: float-card 6s ease-in-out infinite;
-}
-
-.visual-card--primary {
-  transform: translateX(6px);
-}
-
-.card-window {
-  position: relative;
-  margin-bottom: 18px;
-  border-radius: 20px;
-  padding: 16px;
-  background: linear-gradient(180deg, rgba(7, 12, 25, 0.22) 0%, rgba(7, 12, 25, 0.08) 100%);
-  border: 1px solid rgba(219, 234, 254, 0.24);
-}
-
-.window-chip {
+.badge, a, li {
   display: inline-flex;
-  margin-bottom: 12px;
-  padding: 6px 10px;
-  border-radius: 999px;
-  background: rgba(96, 165, 250, 0.18);
-  color: #dbeafe;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
 }
-
-.window-lines {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 14px;
+.badge { color: #c3f5ff; letter-spacing: 2px; font-size: 15px; }
+.badge i, li i { font-size: 22px; }
+h1 {
+  margin: 18px 0 14px;
+  color: white;
+  font-size: clamp(36px, 4.3vw, 60px);
+  line-height: 1.2;
+  letter-spacing: .035em;
 }
-
-.line {
-  display: block;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(219, 234, 254, 0.38);
+p { margin: 0 0 26px; max-width: 25em; color: #e8f3ff; line-height: 1.8; font-size: 17px; }
+a {
+  padding: 14px 24px;
+  border-radius: 12px;
+  background: white;
+  color: #174cae;
+  box-shadow: 0 6px 16px #09277544;
+  text-decoration: none;
 }
-
-.line--strong {
-  width: 82%;
-  background: rgba(255, 255, 255, 0.72);
+a:hover { background: #e0f8ff; }
+.stage {
+  background: linear-gradient(135deg, #ffffff24, #ffffff09);
+  border: 1px solid #ffffff54;
+  border-radius: 22px;
+  padding: 24px 16px 16px;
+  box-shadow: 0 14px 32px #0e348822;
 }
-
-.line--short {
-  width: 56%;
+svg { display: block; width: 90%; margin: auto; transform: translateX(6%); }
+ul { display: flex; padding: 0; margin: 8px 0 0; gap: 8px; }
+li {
+  flex: 1;
+  justify-content: center;
+  padding: 15px 0;
+  background: #f6fcff;
+  color: #153977;
+  font-size: 14px;
+  border-radius: 12px;
 }
-
-.window-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  height: 60px;
+li i { color: #1761cb; }
+@media (max-width: 1120px) {
+  li { flex-direction: column; font-size: 13px; }
 }
-
-.bar {
-  width: 22px;
-  height: 32px;
-  border-radius: 999px 999px 8px 8px;
-  background: linear-gradient(180deg, rgba(191, 219, 254, 0.92), rgba(59, 130, 246, 0.56));
-}
-
-.bar--mid {
-  height: 44px;
-}
-
-.bar--tall {
-  height: 60px;
-}
-
-.visual-card strong,
-.visual-card span {
-  position: relative;
-  z-index: 1;
-  display: block;
-  color: #eff6ff;
-}
-
-.visual-card strong {
-  font-size: 17px;
-  font-weight: 800;
-  line-height: 1.45;
-}
-
-.visual-card span {
-  margin-top: 6px;
-  font-size: 13px;
-  line-height: 1.7;
-  color: rgba(239, 246, 255, 0.84);
-}
-
-.visual-card--mini {
-  min-height: 132px;
-  padding: 18px 18px 16px;
-}
-
-.visual-card--mini:nth-child(1) {
-  animation: float-card 7s ease-in-out infinite;
-}
-
-.visual-card--mini:nth-child(2) {
-  animation: float-card 8s ease-in-out infinite reverse;
-}
-
-@keyframes float-card {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@media (max-width: 1024px) {
-  .banner-item {
-    grid-template-columns: 1fr;
-    gap: 24px;
-    padding: 34px 28px;
-  }
-
-  .banner-copy {
-    max-width: none;
-  }
-
-  .banner-visual {
-    max-width: 100%;
-  }
-}
-
-@media (max-width: 768px) {
-  .banner-item {
-    min-height: 0;
-    border-radius: 22px;
-    padding: 26px 18px 20px;
-  }
-
-  .banner-title {
-    font-size: 28px;
-  }
-
-  .visual-stack {
-    grid-template-columns: 1fr;
-  }
-
-  .visual-card--feature,
-  .visual-card--mini {
-    padding: 16px;
-  }
-
-  .visual-card strong {
-    font-size: 15px;
-  }
-
-  .visual-card span {
-    font-size: 12px;
-  }
+@media (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; padding: 26px 18px 18px; border-radius: 18px; }
+  p { font-size: 15px; margin-bottom: 18px; }
+  .stage { padding: 12px 6px 6px; border-radius: 14px; }
+  svg { max-width: 290px; }
+  ul { gap: 4px; }
+  li { padding: 10px 0; font-size: 12px; gap: 6px; }
 }
 </style>

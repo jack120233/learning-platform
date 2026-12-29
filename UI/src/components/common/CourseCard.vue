@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import type { CourseBaseItem } from '@/api/course'
 import { DEFAULT_COURSE_COVER, resolveCourseCoverUrl } from '@/utils/course'
 
@@ -9,22 +8,14 @@ interface Props {
 }
 
 const props = defineProps<Props>()
-const router = useRouter()
 const resolvedCoverUrl = computed(() => resolveCourseCoverUrl(props.data.cover_url))
 
-// 点击卡片跳转课程详情
-const handleClick = () => {
-  const courseId = props.data.course_id || props.data.id
-  if (courseId) {
-    router.push(`/courses/${courseId}`)
-  } else {
-    console.warn('Course ID is missing', props.data)
-  }
-}
+// 列表接口兼容两种课程编号。
+const courseId = computed(() => props.data.course_id || props.data.id)
 </script>
 
 <template>
-  <div class="course-card" @click="handleClick">
+  <router-link class="course-card" :to="courseId ? '/courses/' + courseId : ''">
     <div class="cover-wrapper">
       <el-image
         :src="resolvedCoverUrl"
@@ -45,16 +36,19 @@ const handleClick = () => {
       <div class="course-meta">
         <span class="teacher-name">
           <el-icon><User /></el-icon>
-          {{ data.teacher_name || '课程老师' }}
+          <span>{{ data.author || data.teacher_name || '课程老师' }}</span>
         </span>
         <span class="course-entry">查看课程</span>
       </div>
     </div>
-  </div>
+  </router-link>
 </template>
 
 <style lang="scss" scoped>
 .course-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
   position: relative;
   height: 100%;
   min-width: 0;
@@ -103,7 +97,7 @@ const handleClick = () => {
 .cover-wrapper {
   position: relative;
   width: 100%;
-  padding-top: 58%;
+  aspect-ratio: 16 / 9;
   overflow: hidden;
   background: #eef6ff;
 
@@ -133,13 +127,16 @@ const handleClick = () => {
 
 .course-info {
   position: relative;
-  padding: 14px 14px 12px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
 }
 
 .course-title {
   margin: 0 0 6px;
   color: #1e293b;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 700;
   line-height: 1.4;
   display: -webkit-box;
@@ -151,11 +148,11 @@ const handleClick = () => {
 }
 
 .course-summary {
-  min-height: 36px;
+  overflow-wrap: anywhere;
   margin: 0 0 12px;
   color: #64748b;
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.6;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -165,6 +162,9 @@ const handleClick = () => {
 }
 
 .course-meta {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid #e9eef6;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -178,12 +178,13 @@ const handleClick = () => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 8px;
-  color: #2563eb;
-  background: #f4f8ff;
-  border: 1px solid #dbeafe;
-  border-radius: 999px;
-  font-size: 12px;
+  font-size: 14px;
+
+  span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 
   :deep(.el-icon) {
     flex-shrink: 0;

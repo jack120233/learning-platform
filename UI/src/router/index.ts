@@ -50,6 +50,12 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/courses',
+    name: 'CourseCatalog',
+    component: () => import('@/views/course/CourseCatalogPage.vue'),
+    meta: { title: '课程', public: true },
+  },
+  {
     path: '/courses/:courseId',
     name: 'CourseDetail',
     component: () => import('@/views/course/CourseDetailPage.vue'),
@@ -137,7 +143,13 @@ const routes: RouteRecordRaw[] = [
         path: 'courses/:courseId/edit',
         name: 'TeacherCourseEdit',
         component: () => import('@/views/teacher/CourseFormPage.vue'),
-        meta: { title: '编辑课程' },
+        meta: { title: '编辑课程信息' },
+      },
+      {
+        path: 'courses/:courseId/content',
+        name: 'TeacherCourseContent',
+        component: () => import('@/views/teacher/CourseContentPage.vue'),
+        meta: { title: '课程内容管理' },
       },
       {
         path: 'statistics',
@@ -247,6 +259,11 @@ function resolveAdminLandingPath(userStore: ReturnType<typeof useUserStore>) {
 
 // 路由守卫
 router.beforeEach(async (to) => {
+  // 旧版首页的课程书签保留全部查询条件。
+  if (to.name === 'Home' && ['keyword', 'category_id', 'sort_by', 'page', 'page_size'].some(key => key in to.query)) {
+    return { name: 'CourseCatalog', query: to.query, hash: to.hash, replace: true }
+  }
+
   const userStore = useUserStore()
 
   // 设置页面标题

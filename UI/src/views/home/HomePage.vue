@@ -1,135 +1,64 @@
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
-import { useCategoryStore } from '@/store/category'
-import { fetchCourseList, searchCourses, type CourseBaseItem } from '@/api/course'
-
+import { onMounted, ref } from 'vue'
+import { fetchHomepageCourses, type HomeCourseItem } from '@/api/course'
 import BannerCarousel from './components/BannerCarousel.vue'
-import SearchFilterBar from './components/SearchFilterBar.vue'
 import CourseListSection from './components/CourseListSection.vue'
-import PaginationBar from './components/PaginationBar.vue'
 
-const route = useRoute()
-const categoryStore = useCategoryStore()
-
-// 课程列表（使用公共类型）
-const courseList = ref<CourseBaseItem[]>([])
+const courses = ref<HomeCourseItem[]>([])
 const loading = ref(true)
 const error = ref(false)
-const total = ref(0)
 
-function normalizeSortBy(sortBy: unknown) {
-  if (sortBy === 'popular') return 'student_count' as const
-  if (sortBy === 'latest') return 'published_at' as const
-  return undefined
-}
-
-// 加载课程数据
-const loadCourses = async () => {
+// 首页只请求一屏推荐，完整检索由课程页处理。
+async function loadCourses() {
   loading.value = true
   error.value = false
-
   try {
-    const { keyword, category_id, sort_by, page, page_size } = route.query
-    const normalizedPage = Number(page) || 1
-    const normalizedPageSize = Number(page_size) || 20
-    const normalizedCategoryId = category_id ? Number(category_id) : undefined
-    const normalizedSortBy = normalizeSortBy(sort_by)
-
-    if (keyword || normalizedSortBy) {
-      // 搜索和排序模式走搜索接口，确保参数与后端协议一致
-      const res = await searchCourses({
-        keyword: keyword as string | undefined,
-        category_id: normalizedCategoryId,
-        sort_by: normalizedSortBy,
-        page: normalizedPage,
-        page_size: normalizedPageSize,
-      })
-      courseList.value = res.items || []
-      total.value = res.total || 0
-    } else {
-      // 未搜索时也走标准列表接口，避免 /homepage 的 limit 接口与分页栏协议不一致
-      const res = await fetchCourseList({
-        category_id: normalizedCategoryId,
-        page: normalizedPage,
-        page_size: normalizedPageSize,
-      })
-      courseList.value = res.items || []
-      total.value = res.total || 0
-    }
-  } catch (err) {
-    console.error('加载课程失败:', err)
+    courses.value = await fetchHomepageCourses({ limit: 8 })
+  } catch {
     error.value = true
   } finally {
     loading.value = false
   }
 }
 
-// 重试加载
-const handleRetry = () => {
-  loadCourses()
-}
-
-// 监听路由变化
-watch(
-  () => route.query,
-  () => {
-    loadCourses()
-  },
-  { deep: true }
-)
-
-// 初始化
-onMounted(async () => {
-  // 加载分类数据
-  await categoryStore.loadCategories()
-  // 加载课程数据
-  loadCourses()
-})
+onMounted(loadCourses)
 </script>
 
 <template>
   <div class="home-page">
-    <div class="page-container">
-      <!-- 顶部展示区 -->
-      <BannerCarousel />
-
-      <!-- 搜索筛选 -->
-      <SearchFilterBar />
-
-      <!-- 课程列表 -->
-      <CourseListSection
-        :courses="courseList"
-        :loading="loading"
-        :error="error"
-        @retry="handleRetry"
-      />
-
-      <!-- 分页 -->
-      <PaginationBar :total="total" />
-    </div>
+    <BannerCarousel />
+    <section aria-labelledby="featured">
+      <div class="section-heading">
+        <div>
+          <h2 id="featured">精选推荐</h2>
+          <p>从学员喜爱的课程中，找到下一项想学的技能。</p>
+        </div>
+        <router-link to="/courses">查看全部课程 →</router-link>
+      </div>
+      <CourseListSection :courses="courses" :loading="loading" :error="error" @retry="loadCourses" />
+    </section>
   </div>
 </template>
 
-<style lang="scss" scoped>
+<style scoped>
 .home-page {
-  padding: 24px 0 40px;
-  min-height: calc(100vh - 64px - 200px);
+  max-width: 1320px;
+  margin: auto;
+  padding: clamp(14px, 3vw, 32px) clamp(14px, 3vw, 32px) 56px;
 }
-
-.page-container {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 0 24px;
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 36px 0 20px;
 }
-
-@media (max-width: 768px) {
-  .home-page {
-    padding-top: 16px;
-  }
-
-  .page-container {
-    padding: 0 14px;
-  }
+h2 { margin: 0; color: #183057; font-size: clamp(23px, 3vw, 28px); }
+p { margin: 6px 0 0; color: #546783; font-size: 14px; }
+a { flex: none; color: #185ccd; font-weight: 600; font-size: 14px; }
+a:hover { text-decoration: underline; }
+@media (max-width: 540px) {
+  .section-heading { align-items: start; position: relative; margin-top: 24px; }
+  a { position: absolute; right: 0; top: 6px; }
 }
 </style>

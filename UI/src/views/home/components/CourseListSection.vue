@@ -22,7 +22,7 @@ const skeletonCount = 8
         <div v-for="i in skeletonCount" :key="i" class="skeleton-card">
           <el-skeleton animated>
             <template #template>
-              <el-skeleton-item variant="image" style="width: 100%; height: 136px" />
+              <el-skeleton-item variant="image" style="width: 100%; aspect-ratio: 16 / 9; height: auto" />
               <div style="padding: 12px">
                 <el-skeleton-item variant="h3" style="width: 80%" />
                 <el-skeleton-item variant="text" style="margin-top: 8px" />
@@ -73,10 +73,18 @@ const skeletonCount = 8
   min-height: 320px;
 }
 
-.skeleton-grid {
+.skeleton-grid,
+.course-grid {
   display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 22px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .skeleton-grid,
+  .course-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .skeleton-card {
@@ -84,12 +92,6 @@ const skeletonCount = 8
   border-radius: 8px;
   overflow: hidden;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-.course-grid {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 
 .error-state,
@@ -122,7 +124,7 @@ const skeletonCount = 8
   .skeleton-grid,
   .course-grid {
     gap: 12px;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   }
 }
 </style>

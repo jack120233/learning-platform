@@ -185,6 +185,8 @@ class CourseListResponse(BaseModel):
     course_id: int = Field(validation_alias="id", description="课程ID")
     title: str = Field(description="课程标题")
     subtitle: str | None = Field(default=None, description="课程副标题")
+    summary: str | None = Field(default=None, description="简介")
+    category_id: int | None = Field(default=None, description="分类ID")
     cover_url: str | None = Field(default=None, description="封面图片URL")
     author: str | None = Field(default=None, description="作者")
     teacher_id: int = Field(description="老师ID")

@@ -6,6 +6,7 @@ export interface CourseBaseItem {
   course_id?: number
   title: string
   cover_url?: string | null
+  category_id?: number | null
   summary?: string | null
   teacher_name?: string | null
   author?: string | null
@@ -20,7 +21,6 @@ export interface HomeCourseItem extends CourseBaseItem {
 export interface CourseListItem extends CourseBaseItem {
   thumbnail_url: string
   teacher_id: number
-  category_id: number
   category_name: string
   view_count: number
   published_at: string
