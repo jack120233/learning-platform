@@ -1,32 +1,31 @@
-schema: spec-driven
+schema: minimalist
 
-# Project context (optional)
-# Add only constraints that should guide OpenSpec artifacts and workflows.
-# Include constraints an agent cannot infer by reading the code.
-# Keep general project documentation and discoverable codebase facts out.
-# Example:
-#   context: |
-#     Designs and tasks must cover Windows, macOS, and Linux
-#     Write all artifacts in Spanish
+context: |
+  项目：在线学习平台 Linux + PostgreSQL 版（前后端联合仓库，根目录非统一构建入口，操作须进入对应子目录）。
+  技术栈与核心目录：
+  - 前端 `UI/`：Vue 3 + TypeScript + Vite 8 + Pinia + Vue Router + Element Plus + Axios（含 `@vue-office/*` 离线文档预览）。
+  - 后端 `project_code/backend/`：Python 3.12 + FastAPI + SQLAlchemy 2 + Pydantic 2 + uvicorn。
+  - 容器部署 `Dockerfile` / `compose.yaml` / `docker/`：Linux Docker Compose + PostgreSQL 17（应用容器同时托管前端静态包、API 与 `/runtime/uploads`）。
+  已有约束文档（以当前代码为准，历史文档不直接作为实现依据）：
+  - `AGENTS.md`（根目录跨模块路由与验证口径）、`UI/AGENTS.md`、`project_code/AGENTS.md`
+  - `README.md`、`docs/current-architecture.md`、`docs/docker-linux-deployment.md`
+  跨端统一口径：
+  - API 前缀 `/api/v1`，JWT Bearer Token，统一响应 `{ code, message, data }`，角色为 `student` / `teacher` / `admin`。
+  - 课程四级结构：Course → Chapter → Section → Resource。
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always state what is out of scope
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
-
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+rules:
+  specs:
+    - 使用简体中文编写；以当前真实代码行为为准，不照搬已过期的历史文档（如 `.spec-workflow/`、旧 `plan` / `context-summary`）。
+    - 涉及接口或前后端联调时，必须明确 `/api/v1` 路径、角色权限与 `{ code, message, data }` 响应/字段口径。
+    - 涉及数据库、上传或部署行为时，按 Linux + PostgreSQL 17 + Docker Compose 形态约束（注意区分运行时 PostgreSQL 与 `pytest` 内存 SQLite 测试环境）。
+  tasks:
+    - 每个任务需明确落点目录（`UI/`、`project_code/backend/` 或 `docker/`）。
+    - 验证命令按改动范围执行，不得跨端替代验证：
+      - 前端（`UI/`）：`npm run build`（含 `vue-tsc -b`）；涉及上传限制时额外执行 `npm run verify:upload-limits`。
+      - 后端（`project_code/backend/`）：`pytest tests/ -v`（或定向执行对应 `tests/test_*.py`）。
+      - 容器部署（`docker/` / `Dockerfile` / `compose.yaml`）：`pytest docker/tests/ -v`，并按需在根目录验证 `docker compose up -d --build`。
+      - 前后端联调改动：两端均需执行构建/测试，并核对路由、字段与角色权限口径一致。
+    - 项目红线：
+      - 前端业务代码禁止直接读 `localStorage` 判断登录/权限，统一通过 `useUserStore()`（请求拦截器注入 Token 除外）。
+      - 涉及 `.env` / 环境变量（如 `DATABASE_URL`、`JWT_SECRET_KEY`、`VITE_BASE_PATH`、`INITIAL_ADMIN_*`）改动时，须同步检查 `compose.yaml`、`docker/init-env.sh` 与 `project_code/backend/app/config.py`。
+      - 前端或后端文件发生实际代码变更时，同步更新 `UI/operations-log.md` 或 `project_code/operations-log.md`；涉及部署或联调改动时，须记录容器/联调验证结论，未执行须明确说明原因。
