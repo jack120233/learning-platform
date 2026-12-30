@@ -991,3 +991,16 @@
   - 结果：构建通过，保留既有大 chunk 警告。
   - 已执行：Codex in-app browser 打开 `http://127.0.0.1:3000/login`
   - 结果：页面仅显示单一“邮箱或手机号”输入框，placeholder 为“请输入邮箱或手机号”，未显示“邮箱登录/手机号登录”旧 tab。
+
+## 新增前端 AGENTS.md 协作规则
+时间：2026-12-30 14:43
+
+- 变更原因：为当前仓库补齐 AI Coding Agent 规则入口，参考原有 `UI/CLAUDE.md` 创建 `UI/AGENTS.md`。
+- 涉及文件：
+  - `AGENTS.md`
+  - `operations-log.md`
+- 核心改动：
+  - 新增 `UI/AGENTS.md`，保留前端技术栈、目录结构、API/路由/Pinia 架构要点、认证状态单一数据源规范（`useUserStore`）、SCSS 与命名约定、响应式与移动端适配及日志写入规范。
+  - 将原 `UI/CLAUDE.md` 中的 Windows 绝对路径统一改为跨平台相对路径，并将根级规则继承指向 `../AGENTS.md`。
+- 验证结果：
+  - 未执行前端构建与类型检查（原因：本次仅新增文档型规则文件与日志记录，未改动前端业务代码或构建配置）。

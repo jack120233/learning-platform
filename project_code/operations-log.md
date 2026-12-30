@@ -1144,3 +1144,16 @@
   - 结果：真实工作区完成标准首启初始化，生成 `project_code/backend/data/learning_platform.db` 与 `.sqlite-bootstrap.json`。
   - 已执行：`env PYTHONPATH=project_code/backend project_code/.venv/bin/python -c "...ensure_sqlite_file_startup()..."`
   - 结果：返回 `status=skipped`，数据库与 manifest 的 `mtime` 均未变化。
+
+## 新增后端 AGENTS.md 协作规则
+时间：2026-12-30 14:43
+
+- 变更原因：为当前仓库补齐 AI Coding Agent 规则入口，参考原有 `project_code/CLAUDE.md` 创建 `project_code/AGENTS.md`。
+- 涉及文件：
+  - `project_code/AGENTS.md`
+  - `project_code/operations-log.md`
+- 核心改动：
+  - 新增 `project_code/AGENTS.md`，保留后端技术栈、API/RBAC/四级课程结构约定、项目结构、文档索引、开发与 `pytest` 命令、安全配置、测试账号及日志写入规范。
+  - 补充 Linux 虚拟环境激活命令及容器化 PostgreSQL 部署说明，并将规则继承指向 `../AGENTS.md`。
+- 验证结果：
+  - 未执行后端 `pytest` 测试（原因：本次仅新增文档型规则文件与日志记录，未改动后端业务代码、模型或配置）。
